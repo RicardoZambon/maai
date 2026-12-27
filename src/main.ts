@@ -194,7 +194,7 @@ function finish(who: Side): void {
   if (won) { save.beaten = Math.max(save.beaten, i + 1); store(); }
   const common = (Object.entries(losses) as [HitReason, number][]).sort((a, b) => b[1] - a[1])[0]?.[0];
   const last = i === LADDER.length - 1;
-  show(el('div', { class: 'mid' }, el('div', { class: 'card' },
+  show(el('div', { class: 'mid side' }, el('div', { class: 'card' },
     el('h2', {}, firstEnd || (won && last) ? t.wonAll : won ? t.won : t.lost),
     el('p', {}, won && last ? t.wonAllText : `${t.record(duel.score[0], duel.score[1])}. ${won ? '' : `${common ? t.why[common] : ''} ${t.opp[foe].hint}`}`),
     won && !last ? button(t.next, () => ladder(LADDER[i + 1]!.id), 'act first') : button(t.again, () => beginDuel(foe), 'act first'),
@@ -220,7 +220,7 @@ function lessonText(): void {
   if (goal > 1) for (let k = 0; k < goal; k++) dots.append(el('i', { class: k < done ? 'on' : '' }));
   lessonBox.replaceChildren(el('h2', {}, l.title), el('p', {}, text),
     el('footer', {}, el('span', {}, t.lessonOf(lesson + 1, LESSONS.length)), dots, el('button', { onclick: () => nextLesson() }, t.skip)));
-  stage.roof = innerHeight < 460 ? 40 : lessonBox.getBoundingClientRect().bottom;
+  stage.roof = lessonBox.getBoundingClientRect().bottom;
 }
 function nextLesson(): void {
   if (lesson + 1 < LESSONS.length) { beginLesson(lesson + 1); return; }
@@ -306,6 +306,7 @@ const view = (): View => {
 function drawMenu(): void {
   const { innerWidth: w, innerHeight: h } = window, tall = h > w, t = THEMES[scene];
   stage.inset = 0;
+  stage.low = tall && !homeArt && highlight !== null;
   stage.backdrop(scene, clock);
   const c = stage.canvas.getContext('2d')!, g = stage.ground;
   const who = highlight;
@@ -321,9 +322,13 @@ function drawMenu(): void {
     glyph(c, 'ma', x, y, s, t.ink, { upTo: clamp(up * 2), weight: 0.095 });
     if (up > 0.5) glyph(c, 'ai', x, y + s * 1.08, s, t.ink, { upTo: clamp(up * 2 - 1), weight: 0.105 });
   } else if (who) {
+    // Lighter paper under the list keeps the text easy to read.
+    const wash = c.createLinearGradient(0, 0, tall ? w * 2.6 : w * 0.62, 0);
+    wash.addColorStop(0, css(t.paper, 0.86)); wash.addColorStop(0.6, css(t.paper, 0.66)); wash.addColorStop(1, css(t.paper, 0));
+    c.fillStyle = wash; c.fillRect(0, 0, w, tall ? h * 0.72 : g - 6);
     fake[0].guard = who === 'ferryman' ? 'two' : who === 'woodcutter' ? 'high' : who === 'heron' ? 'low' : 'middle';
     if (!tall) drawFigure(c, poseAt(fake[0], 0, clock), w * 0.7, g + 2, Math.min(g * 0.37, w * 0.24), -1, LOOKS[who], { ...t, sash: t.ink }, 2, 2);
-    else drawFigure(c, poseAt(fake[0], 0, clock), w * 0.6, h - 26, h * 0.11, -1, LOOKS[who], { ...t, sash: t.ink }, 2, 2);
+    else drawFigure(c, poseAt(fake[0], 0, clock), w * 0.66, g + 2, h * 0.105, -1, LOOKS[who], { ...t, sash: t.ink }, 2, 2);
   }
 }
 
@@ -336,8 +341,9 @@ function frame(now: number): void {
   advance(dt);
 }
 /** Move the game by `dt` ticks of real time and draw it. */
-function advance(dt: number): void {
+function advance(dt: number, visible = true): void {
   if (mode === 'menu') { clock += dt; menuT += dt; drawMenu(); return; }
+  stage.low = false;
   if (!paused) {
     let k = save.calm ? 0.78 : 1;
     if (slow > 0) { slow -= dt; if (!save.reduced) k *= slowBy; }
@@ -345,7 +351,7 @@ function advance(dt: number): void {
     while (acc >= 1) { acc -= 1; tick(); if ((mode as Mode) === 'menu') { acc = 0; return; } }
     if (sayT > 0 && (sayT -= dt) <= 0) hush();
   }
-  stage.draw(duel, prev, paused ? 0 : acc, clock + acc, paused ? 0 : dt, view());
+  if (visible) stage.draw(duel, prev, paused ? 0 : acc, clock + acc, paused ? 0 : dt, view());
 }
 
 pauseBtn.addEventListener('click', pause);

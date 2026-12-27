@@ -23,7 +23,7 @@ const GUARD: Record<Guard, Pose> = {
   two: pose({ hand: [0.24, 1.72], ang: 112 * D, hand2: [0.46, 1.12], ang2: 24 * D, two: 1, chest: [0.01, 1.29] }),
 };
 const WIND: Record<Guard, Pose> = {
-  high: pose({ hip: [-0.1, 0.82], chest: [-0.09, 1.28], head: [-0.01, 1.57], hand: [0.0, 1.9], ang: 172 * D, ff: [0.26, 0.03] }),
+  high: pose({ hip: [-0.1, 0.82], chest: [-0.09, 1.28], head: [-0.01, 1.57], hand: [0.12, 1.92], ang: 168 * D, ff: [0.26, 0.03] }),
   middle: pose({ hip: [-0.12, 0.8], chest: [-0.1, 1.24], head: [0, 1.52], hand: [0.02, 1.3], ang: 74 * D, ff: [0.26, 0.03] }),
   low: pose({ hip: [-0.12, 0.72], chest: [-0.04, 1.12], head: [0.08, 1.38], hand: [-0.3, 0.8], ang: 206 * D, ff: [0.34, 0.02], fb: [-0.46, 0] }),
   two: pose({ hip: [-0.1, 0.8], chest: [-0.06, 1.25], head: [0.03, 1.53], hand: [0.02, 1.84], ang: 160 * D, hand2: [0.32, 1.32], ang2: 70 * D, two: 1 }),
@@ -57,7 +57,7 @@ const withTwo = (p: Pose, g: Guard): Pose => (g === 'two' && p.two < 1 ? { ...p,
 export const SWING = 6;
 
 /** Pose of a fighter at `t` ticks in the current act. `clock` only moves the breath. */
-export function poseAt(f: Fighter, t: number, clock: number): Pose {
+export function poseAt(f: Fighter, t: number, clock: number, before?: Pose): Pose {
   const g = GUARD[f.guard];
   const p = f.dur > 0 ? t / f.dur : 0;
   switch (f.act) {
@@ -83,8 +83,9 @@ export function poseAt(f: Fighter, t: number, clock: number): Pose {
     case 'stagger': return blend(withTwo(STAGGER, f.guard), g, ease((p - 0.6) / 0.4));
     case 'fallen': {
       const k = withTwo(KNEEL, f.guard), s = withTwo(STAGGER, f.guard);
-      if (t < 26) return blend(g, blend(g, s, 0.4), easeOut(t / 10));
-      if (t < 52) return blend(blend(g, s, 0.4), k, ease((t - 26) / 26));
+      const b = before ?? g, hurt = blend(b, s, 0.3);
+      if (t < 26) return blend(b, hurt, easeOut(t / 10));
+      if (t < 52) return blend(hurt, k, ease((t - 26) / 26));
       return blend(k, withTwo(LIE, f.guard), ease((t - 66) / 26));
     }
     default: {

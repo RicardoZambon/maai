@@ -33,4 +33,5 @@ function think() {
   if (dist <= reach[a.guard] - 0.1 && a.composure > 60 && n % 90 === 0) return go('KeyJ', 25);
 }
 /** Play until `stop` is true, or for `max` frames. It works in a hidden tab, because it moves the frames itself. */
-export const play = (stop, max = 6000) => { let i = 0; while (i++ < max && !stop(window.maai)) { think(); window.maai.advance(1); } return i; };
+export const play = (stop, max = 6000) => { let i = 0; while (i++ < max && !stop(window.maai)) { think(); window.maai.advance(1, i % 40 === 0 || window.maai.duel.phase === 'point'); }
+  window.maai.advance(0.01); return i; };

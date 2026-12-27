@@ -1,6 +1,6 @@
 /** Draws one moment of a duel. It reads the rules and never changes them. */
 import { R, SPEC, distance, isShaken, reachOf, type Duel, type Guard, type Side } from '../engine/rules.ts';
-import { bowPose, drawFigure, drawTrail, poseAt, type Look } from './figure.ts';
+import { bowPose, drawFigure, drawTrail, poseAt, type Look, type Pose } from './figure.ts';
 import { glyph } from './glyphs.ts';
 import { brush, clamp, css, easeOut, lerp, mix, type Ctx, type P } from './ink.ts';
 import { THEMES, drawWeather, paintScene, type Backdrop, type SceneId } from './scene.ts';
@@ -35,8 +35,11 @@ export class Stage {
   private zoom = 0;
   private marks: Mark[] = [];
   private shake = 0;
+  private lastPose: [Pose | undefined, Pose | undefined] = [undefined, undefined];
   private comp: [number, number] = [70, 70];
   reduced = false;
+  /** Puts the ground near the lower edge, below a long list. */
+  low = false;
   /** Lower edge of the lesson text. The heads stay below it. */
   roof = 0;
   /** Space at the bottom that belongs to the touch buttons. */
@@ -59,7 +62,7 @@ export class Stage {
 
   private prepare(id: SceneId): Backdrop {
     const tall = this.h > this.w;
-    const ground = Math.round(Math.min(this.h - this.inset - 26, this.h * (tall ? 0.62 : 0.8)));
+    const ground = Math.round(Math.min(this.h - this.inset - (this.low ? 0 : 26), this.h * (this.low ? 0.94 : tall ? 0.62 : 0.8)));
     if (!this.back || this.scene !== id || this.ground !== ground) {
       this.ground = ground;
       this.back = paintScene(id, this.w, this.h, ground, this.dpr);
@@ -109,6 +112,8 @@ export class Stage {
     if (!this.reduced && this.shake > 0.3) ctx.translate(Math.sin(clock * 2.1) * this.shake, Math.cos(clock * 2.7) * this.shake * 0.5);
 
     if (d.phase !== 'over') this.reach(d, x0, x1, v);
+    // The great stroke of a hit is behind the fighters.
+    this.strokes(dt, v, true);
     const pos = [x0, x1] as const;
     // The person who acts is drawn in front.
     const order: Side[] = d.f[1].act === 'cut' || d.f[0].act === 'fallen' ? [0, 1] : [1, 0];
@@ -116,12 +121,14 @@ export class Stage {
       const f = d.f[s], face = s === 0 ? 1 : -1;
       const tt = f.act === 'idle' ? 0 : f.t + (d.phase === 'over' ? 0 : alpha);
       const lim = f.act === 'fallen' ? tt : Math.min(tt, f.dur);
-      const p = v.bow < 1 ? bowPose(f.guard, v.bow) : poseAt(f, lim, clock + s * 40);
+      const p = v.bow < 1 ? bowPose(f.guard, v.bow) : poseAt(f, lim, clock + s * 40, this.lastPose[s]);
+      // A fall starts from the pose of the moment before.
+      if (f.act !== 'fallen') this.lastPose[s] = p;
       drawTrail(ctx, f, lim, this.sx(pos[s]), gy, px, face, s === 0 ? mix(t.ink, t.accent, 0.12) : t.ink);
       drawFigure(ctx, p, this.sx(pos[s]), gy, px, face, v.looks[s], s === 0 ? t : { ...t, sash: t.ink }, s + 1, this.dpr);
     }
     if (v.cue) this.cue(d, x0, x1, v);
-    this.strokes(dt, v);
+    this.strokes(0, v, false);
     ctx.restore();
     this.hud(d, v, dt);
   }
@@ -158,13 +165,15 @@ export class Stage {
     ctx.beginPath(); ctx.arc(x, y, 17 + Math.max(0, left - 6) * 2.1, 0, 7); ctx.stroke();
   }
 
-  private strokes(dt: number, v: View): void {
+  private strokes(dt: number, v: View, great: boolean): void {
     const { ctx } = this, t = THEMES[v.scene];
     for (const m of this.marks) {
       m.t += dt;
       const x = this.sx(m.x), y = this.ground - m.y * this.zoom;
       const c = Math.cos(m.ang), s = Math.sin(m.ang);
-      if (m.kind === 'win' || m.kind === 'lose' || m.kind === 'mutual') {
+      const big = m.kind === 'win' || m.kind === 'lose' || m.kind === 'mutual';
+      if (big !== great) continue;
+      if (big) {
         const L = Math.max(this.w, this.h) * 0.62, a = m.t < 70 ? 1 : 1 - (m.t - 70) / 40;
         if (a <= 0) continue;
         const up = this.reduced ? 1 : easeOut(m.t / 9);
@@ -188,8 +197,8 @@ export class Stage {
 
   private hud(d: Duel, v: View, dt: number): void {
     const { ctx, w } = this, t = THEMES[v.scene];
-    const small = w < 620, pad = small ? 14 : 34, top = small ? 58 : 34;
-    const len = Math.min(w * (small ? 0.37 : 0.32), 380), size = small ? 32 : 46;
+    const flat = this.h < 460, small = w < 620 || flat, pad = small ? 14 : 34, top = flat ? 16 : small ? 58 : 34;
+    const len = Math.min(w * (flat ? 0.24 : small ? 0.37 : 0.32), 380), size = small ? 32 : 46;
     for (const s of [0, 1] as const) {
       const f = d.f[s], dir = s === 0 ? 1 : -1, x = s === 0 ? pad : w - pad;
       this.comp[s] = lerp(this.comp[s], f.composure, 1 - 0.82 ** dt);
@@ -221,7 +230,7 @@ export class Stage {
     }
     // The incense stick is the clock.
     if (!v.practice && (d.phase === 'fight' || d.phase === 'ready')) {
-      const k = d.phase === 'fight' ? 1 - d.t / R.limitTicks : 1, H = small ? 34 : 54, cx = w / 2, y1 = top + H + (small ? 2 : 6), y0 = y1 - H * k;
+      const k = d.phase === 'fight' ? 1 - d.t / R.limitTicks : 1, H = small ? 34 : 54, cx = w / 2, y1 = top + H + (flat ? 26 : small ? 2 : 32), y0 = y1 - H * k;
       ctx.fillStyle = css(t.ink, 0.9);
       ctx.fillRect(cx - 1.5, y0, 3, y1 - y0);
       ctx.beginPath(); ctx.ellipse(cx, y1, 13, 3.5, 0, 0, 7); ctx.fill();

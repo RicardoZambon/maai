@@ -96,7 +96,7 @@ export function paintScene(id: SceneId, w: number, h: number, ground: number, dp
     fc.fillStyle = g; fc.fillRect(0, 0, W, ground - u * 0.06);
     wash(fc, ridge(rng, W, ground - u * 0.24, u * 0.16), ground - u * 0.02, t.far, 0.4);
     wash(fc, ridge(rng, W, ground - u * 0.12, u * 0.1), ground, t.far, 0.4);
-    [0.44, 0.665, 0.89].forEach((k, i) => brush(fc, [[W * k, -20], [W * k + 1, ground * 0.5], [W * k, ground - u * 0.02]], u * 0.036, t.ink, { alpha: 0.72, dry: 0.12, seed: i, taper: 0.02 }));
+    (h > w ? [0.1, 0.9] : [0.44, 0.665, 0.89]).forEach((k, i) => brush(fc, [[W * k, -20], [W * k + 1, ground * 0.5], [W * k, ground - u * 0.02]], u * 0.036, t.ink, { alpha: 0.72, dry: 0.12, seed: i, taper: 0.02 }));
     brush(fc, [[-20, ground - u * 0.09], [W * 0.5, ground - u * 0.092], [W + 20, ground - u * 0.09]], u * 0.016, t.ink, { alpha: 0.6, dry: 0.3, seed: 8, taper: 0.02 });
   } else if (id === 'woodcutter') {
     wash(fc, ridge(rng, W, ground - u * 0.42, u * 0.3), ground - u * 0.1, t.far, 0.42);

@@ -33,7 +33,7 @@ h1, h2, p { margin: 0; font-weight: 600; }
 .opp b { display: block; font-size: 1.35rem; line-height: 1.2; }
 .opp span { display: block; font-size: 0.95rem; line-height: 1.4; font-weight: 500; }
 .opp.sel::after { transform: scaleX(1); }
-.opp[aria-disabled=true] { opacity: 0.62; cursor: default; }
+.opp[aria-disabled=true] { opacity: 0.74; cursor: default; }
 .opp i { font-style: normal; font-size: 0.85rem; font-weight: 500; float: right; margin-top: 0.4rem; }
 
 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.2rem; font-size: 1.1rem; font-weight: 600; width: 100%; }
@@ -44,6 +44,8 @@ dt { font-weight: 700; } dd { margin: 0; }
 .card { background: color-mix(in srgb, var(--paper) 88%, var(--light)); padding: 1.6rem 1.9rem 1.4rem; width: min(27rem, 100%); clip-path: polygon(0.6% 1.5%, 40% 0, 99% 1%, 100% 52%, 99.2% 99%, 55% 100%, 0.8% 98.6%, 0 40%); }
 .card p { font-size: 1.05rem; line-height: 1.5; font-weight: 500; margin: 0.6rem 0 0.9rem; }
 .mid { min-height: 100%; display: grid; place-content: center; justify-items: center; }
+
+@media (min-width: 900px) { .side { justify-content: start; } }
 
 #say { position: fixed; left: 50%; top: 27%; transform: translateX(-50%); width: min(92vw, 40rem); text-align: center; font-size: 1.55rem; font-weight: 600; line-height: 1.3; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
 #say.show { opacity: 1; }
@@ -71,17 +73,25 @@ dt { font-weight: 700; } dd { margin: 0; }
 
 @media (max-width: 620px) {
   .sheet h1 { font-size: 3.6rem; }
-  .sheet.home { padding-top: 0; }
   #lesson { top: 7.4rem; padding: 0.7rem 1rem 0.6rem; }
   #lesson p { font-size: 0.98rem; }
   #say { font-size: 1.25rem; top: 25%; }
 }
+/* On a tall screen the picture is in the middle, and the choices are below it. */
+@media (max-aspect-ratio: 1/1) {
+  .sheet.home { min-height: 100%; display: flex; flex-direction: column; align-items: start; }
+  .sheet.home .lead { max-width: min(58vw, 24rem); }
+  .sheet.home .lead + .act { margin-top: auto; }
+  .sheet.home .act { color: var(--light); font-size: 1.5rem; }
+  .sheet.home .act.small { font-size: 1.05rem; margin-top: 0.4rem; }
+}
 @media (max-height: 460px) {
   :root { font-size: 14px; }
-  .sheet h1 { font-size: 3rem; } .sheet .lead { margin: 0.4rem 0 0.7rem; }
+  .sheet h1 { font-size: 3rem; } .sheet .lead { margin: 0.4rem 0 0.7rem; max-width: 38vw; }
   .act { font-size: 1.2rem; padding: 0.3rem 0.2rem; }
   #ui { padding-top: 3vh; }
-  #lesson { top: auto; bottom: 0.6rem; width: min(24rem, 44vw); }
+  #lesson { top: 2.1rem; width: 47vw; padding: 0.5rem 0.9rem 0.4rem; }
+  #say { top: 38%; }
   #pad button { height: 3.8rem; }
   #pad .wide { height: 2.5rem; }
 }
