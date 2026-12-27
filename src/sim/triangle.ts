@@ -1,5 +1,5 @@
 /** The smallest form of the game: two people in reach, and each one has decided on one answer. */
-import { NO_INPUT, R, distance, newDuel, step, windupOf, type Duel, type Guard, type Input, type Side } from '../engine/rules.ts';
+import { NO_INPUT, R, newDuel, step, windupOf, type Duel, type Guard, type Input, type Side } from '../engine/rules.ts';
 import { Rng } from '../engine/rng.ts';
 
 export type Choice = 'cut' | 'parry' | 'feint';
@@ -56,4 +56,3 @@ export function meet(a: Choice, b: Choice, n: number, seed: number): number {
   }
   return sum / n;
 }
-void distance;

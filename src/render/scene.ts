@@ -78,7 +78,7 @@ function moon(ctx: Ctx, x: number, y: number, r: number, t: Theme, c: Rgb): void
   for (const [a, b, s] of [[-0.3, -0.2, 0.3], [0.25, 0.2, 0.42], [-0.15, 0.45, 0.22]] as const) { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, s * r, 0, 7); ctx.fill(); }
 }
 
-export interface Backdrop { base: HTMLCanvasElement; far: HTMLCanvasElement; near: HTMLCanvasElement; w: number; h: number; ground: number; over: number }
+export interface Backdrop { far: HTMLCanvasElement; near: HTMLCanvasElement; w: number; h: number; ground: number; over: number }
 
 /** Paint a scene once for a screen size. The layers are wider than the screen, so that they can slide. */
 export function paintScene(id: SceneId, w: number, h: number, ground: number, dpr: number): Backdrop {
@@ -86,8 +86,9 @@ export function paintScene(id: SceneId, w: number, h: number, ground: number, dp
   const over = 1.24, W = w * over, u = Math.min(ground, 620);
   const rng = new Rng(id.length * 977 + 31);
   const layer = (lw: number): [HTMLCanvasElement, Ctx] => { const r = makeCanvas(lw * dpr, h * dpr); r[1].scale(dpr, dpr); return r; };
-  const [base, bc] = layer(w), [far, fc] = layer(W), [near, nc] = layer(W);
-  paper(bc, w, h, t.paper, mix(t.ink, t.far, 0.4), id === 'ferryman' ? t.far : t.light, 5 + id.length);
+  // The far layer holds the paper too. Two full layers for each frame are cheaper than three.
+  const [far, fc] = layer(W), [near, nc] = layer(W);
+  paper(fc, W, h, t.paper, mix(t.ink, t.far, 0.4), id === 'ferryman' ? t.far : t.light, 5 + id.length);
 
   if (id === 'dojo') {
     // An open hall: posts, a rail, and light from outside. The left side stays free for the menu.
@@ -120,6 +121,10 @@ export function paintScene(id: SceneId, w: number, h: number, ground: number, dp
     }
     wash(fc, ridge(rng, W, ground - u * 0.3, u * 0.34, 7), ground, t.ink, 0.5);
     wash(fc, ridge(rng, W, ground - u * 0.12, u * 0.12), ground, t.ink, 0.5);
+    // Lighter sky behind the names and the composure strokes.
+    const sky = fc.createLinearGradient(0, 0, 0, 230);
+    sky.addColorStop(0, css(t.paper, 0.85)); sky.addColorStop(0.65, css(t.paper, 0.75)); sky.addColorStop(1, css(t.paper, 0));
+    fc.fillStyle = sky; fc.fillRect(0, 0, W, 230);
     // Grass bent by the wind.
     for (let i = 0; i < W / 7; i++) {
       const x = rng.next() * W, l = u * rng.range(0.05, 0.17);
@@ -155,7 +160,7 @@ export function paintScene(id: SceneId, w: number, h: number, ground: number, dp
   g.addColorStop(0, css(gc, id === 'ferryman' ? 0.2 : 0.62)); g.addColorStop(1, css(gc, 0));
   nc.fillStyle = g; nc.fillRect(0, ground, W, h - ground);
   brush(nc, [[-30, ground + 3], [W * 0.3, ground + 1], [W * 0.7, ground + 5], [W + 30, ground + 2]], Math.max(6, u * 0.02), t.ink, { alpha: 0.85, dry: 0.55, seed: 11, taper: 0.03 });
-  return { base, far, near, w, h, ground, over };
+  return { far, near, w, h, ground, over };
 }
 
 /** Snow, rain and sparks. The position comes from the clock, so nothing must be stored. */

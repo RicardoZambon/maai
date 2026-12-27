@@ -2,7 +2,8 @@ import './style.css';
 import { Brain } from './ai/brain.ts';
 import { LADDER, opponent, type OpponentId } from './ai/personas.ts';
 import { Sound } from './audio.ts';
-import { newDuel, step, type Duel, type HitReason, type Side } from './engine/rules.ts';
+import { dailyOf, dailyResult, dayKey, type Daily, type DailySave } from './daily.ts';
+import { TICKS, newDuel, nextGuard, step, type Duel, type HitReason, type Side } from './engine/rules.ts';
 import { Rng } from './engine/rng.ts';
 import { TEXT, type Lang } from './i18n.ts';
 import { Controls } from './input.ts';
@@ -11,13 +12,14 @@ import { glyph } from './render/glyphs.ts';
 import { clamp, css, type Rgb } from './render/ink.ts';
 import { LOOKS, THEMES, type SceneId } from './render/scene.ts';
 import { Stage, type View } from './render/stage.ts';
+import { Recorder, explain, spans, type Frame, type Span, type Verdict } from './replay.ts';
 import { LESSONS, newMem, startLesson, type Mem } from './tutorial.ts';
 
-interface Save { lang: Lang; sound: boolean; reduced: boolean; calm: boolean; beaten: number; learned: boolean }
+interface Save { lang: Lang; sound: boolean; reduced: boolean; calm: boolean; beaten: number; learned: boolean; daily: DailySave | null }
 const KEY = 'maai';
 const save: Save = {
   lang: navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en',
-  sound: true, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, calm: false, beaten: 0, learned: false,
+  sound: true, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, calm: false, beaten: 0, learned: false, daily: null,
 };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) ?? '{}')); } catch { /* A private window may refuse storage. The game still works. */ }
 const store = (): void => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* See above. */ } };
@@ -31,6 +33,10 @@ const T = (): (typeof TEXT)[Lang] => TEXT[save.lang];
 
 type Mode = 'menu' | 'duel' | 'lesson';
 let mode: Mode = 'menu';
+/** Who the player meets. */
+type Kind = 'ladder' | 'daily' | 'versus';
+let kind: Kind = 'ladder';
+let today: Daily = dailyOf(dayKey(new Date()));
 let paused = false;
 let scene: SceneId = 'dojo';
 let duel: Duel = newDuel();
@@ -51,6 +57,9 @@ let sayT = 0;
 let losses: Partial<Record<HitReason, number>> = {};
 let highlight: OpponentId | null = null;
 let homeArt = true;
+const rec = new Recorder();
+/** The replay on the screen. */
+let film: { frames: Frame[]; v: Verdict; lanes: Span[]; pos: number; seen: number; back: () => void } | null = null;
 
 // ---- Small helpers for the page -------------------------------------------------
 
@@ -77,20 +86,25 @@ function paint(id: SceneId): void {
   const hex = (c: Rgb): string => css(c);
   r.setProperty('--paper', hex(t.paper)); r.setProperty('--ink', hex(t.ink)); r.setProperty('--light', hex(id === 'ferryman' ? t.far : t.light)); r.setProperty('--accent', hex(t.accent));
 }
-function tell(text: string, small = '', ticks = 110): void {
-  say.replaceChildren(el('span', {}, text), ...(small ? [el('small', {}, el('span', {}, small))] : []));
+function tell(text: string, small = '', ticks = 110, again = false): void {
+  say.replaceChildren(el('span', {}, text), ...(small ? [el('small', {}, el('span', {}, small))] : []),
+    ...(again ? [el('button', { onclick: () => replayNow() }, controls.touch ? T().replay : `${T().replay} (R)`)] : []));
   say.classList.add('show');
   sayT = ticks;
 }
+/** Between two exchanges, the player can stop and look back. */
+function replayNow(): void { if (mode === 'duel' && !paused && !film && (duel.phase === 'point' || duel.phase === 'ready')) watch(() => {}); }
 const hush = (): void => { say.classList.remove('show'); sayT = 0; };
 
 function layout(): void {
-  const play = mode !== 'menu' && !paused;
+  const play = mode !== 'menu' && !paused && !film && duel.phase !== 'over';
+  controls.pair = mode === 'duel' && kind === 'versus';
   controls.enabled = play;
   pauseBtn.hidden = !play;
   pauseBtn.textContent = T().pause;
   pad.hidden = !(play && controls.touch);
-  lessonBox.hidden = mode !== 'lesson' || paused;
+  lessonBox.hidden = !film && (mode !== 'lesson' || paused);
+  lessonBox.classList.toggle('film', film !== null);
   const p = T().pad;
   for (const b of pad.querySelectorAll<HTMLElement>('[data-a]')) {
     const name = p[b.dataset.a as keyof typeof p];
@@ -104,7 +118,7 @@ function layout(): void {
 // ---- Screens --------------------------------------------------------------------
 
 function home(): void {
-  mode = 'menu'; paused = false; homeArt = true; highlight = null; brain = null;
+  mode = 'menu'; paused = false; film = null; homeArt = true; highlight = null; brain = null;
   paint('dojo'); hush(); sound.weather(0.02); stage.clear();
   const t = T();
   const first = save.learned || save.beaten > 0;
@@ -112,6 +126,8 @@ function home(): void {
     el('h1', {}, 'Maai'), el('p', { class: 'lead' }, t.lead),
     button(t.learn, () => beginLesson(0), first ? 'act' : 'act first'),
     button(t.duel, () => ladder(), first ? 'act first' : 'act'),
+    button(t.daily, () => dailyCard()),
+    !controls.touch && button(t.versus, () => versusCard()),
     button(t.options, () => options(home)),
     button(save.lang === 'pt' ? 'English' : 'Português', () => { save.lang = save.lang === 'pt' ? 'en' : 'pt'; store(); home(); }, 'act small')));
   layout();
@@ -134,6 +150,29 @@ function ladder(pick?: OpponentId): void {
   });
   show(el('div', { class: 'sheet' }, el('h2', {}, t.opponents), ...list, button(t.back, home, 'act small')));
   layout();
+}
+
+/** A menu card on the paper of a scene. */
+function card(id: SceneId, ...kids: Child[]): void {
+  mode = 'menu'; paused = false; homeArt = false; highlight = null; brain = null; hush(); stage.clear(); paint(id);
+  show(el('div', { class: 'mid' }, el('div', { class: 'card' }, ...kids)));
+  layout();
+}
+function dailyCard(): void {
+  today = dailyOf(dayKey(new Date()));
+  const t = T(), s = save.daily, o = t.opp[today.foe];
+  const date = new Date(`${today.key}T12:00:00`).toLocaleDateString(save.lang === 'pt' ? 'pt-BR' : 'en', { day: 'numeric', month: 'long' });
+  card(today.foe, el('h2', {}, `${t.daily}, ${date}`),
+    el('p', {}, `${o.name}. ${t.twist[today.twist]}`),
+    el('p', {}, s?.day === today.key ? t.dailyDone(s.won, s.you, s.foe) : t.dailyText, s && s.streak > 0 ? ` ${t.streak(s.streak)}.` : ''),
+    button(t.start, () => begin('daily', today.foe), 'act first'), button(t.back, home));
+}
+function versusCard(): void {
+  const t = T();
+  card('mirror', el('h2', {}, t.versus), el('p', {}, t.versusText),
+    el('table', {}, el('tr', {}, el('th', {}, ''), el('th', { scope: 'col' }, t.players[0]), el('th', { scope: 'col' }, t.players[1])),
+      ...t.pairKeys.map(([a, b, what]) => el('tr', {}, el('th', { scope: 'row' }, what), el('td', {}, a), el('td', {}, b)))),
+    button(t.start, () => begin('versus', 'mirror'), 'act first'), button(t.back, home));
 }
 
 function options(back: () => void): void {
@@ -159,37 +198,55 @@ function options(back: () => void): void {
 function apply(): void { sound.set(save.sound); stage.reduced = save.reduced; }
 
 function pause(): void {
-  if (mode === 'menu' || paused || duel.phase === 'over') return;
-  paused = true; controls.reset(); hush();
+  if (mode === 'menu' || paused || film || duel.phase === 'over') return;
+  paused = true; controls.reset(true); hush();
   const t = T();
   const card = (): void => {
     show(el('div', { class: 'mid' }, el('div', { class: 'card' }, el('h2', {}, t.paused),
-      button(T().resume, resume, 'act first'), button(T().options, () => options(() => { paused = false; pause(); })), button(T().leave, () => (mode === 'lesson' ? home() : ladder(foe))))));
+      button(T().resume, resume, 'act first'), button(T().options, () => options(() => { paused = false; pause(); })), button(T().leave, () => leave()))));
     layout();
   };
   card();
 }
-function resume(): void { paused = false; ui.replaceChildren(); controls.reset(); layout(); if (mode === 'lesson') lessonText(); }
+const leave = (): void => { if (mode === 'lesson' || kind === 'versus') home(); else if (kind === 'daily') dailyCard(); else ladder(foe); };
+function resume(): void { paused = false; ui.replaceChildren(); controls.reset(true); layout(); if (mode === 'lesson') lessonText(); }
 
 // ---- Duel -----------------------------------------------------------------------
 
-function beginDuel(id: OpponentId): void {
-  const o = opponent(id);
-  foe = id; mode = 'duel'; paused = false; paint(id); ui.replaceChildren(); stage.clear(); controls.reset();
-  duel = newDuel({ pointsToWin: o.points, windup: [1, o.windup] });
-  brain = new Brain(o.persona, 1, new Rng((Math.random() * 2 ** 32) >>> 0));
-  brain.reset();
+const beginDuel = (id: OpponentId): void => begin('ladder', id);
+function begin(k: Kind, id: OpponentId): void {
+  const o = opponent(id), t = T();
+  kind = k; foe = id; mode = 'duel'; paused = false; film = null; paint(id); ui.replaceChildren(); stage.clear(); controls.reset(); rec.clear();
+  duel = newDuel(k === 'versus' ? { pointsToWin: 3 } : k === 'daily' ? { pointsToWin: today.points, windup: today.windup } : { pointsToWin: o.points, windup: [1, o.windup] });
+  brain = k === 'versus' ? null : new Brain(o.persona, 1, new Rng(k === 'daily' ? today.seed : (Math.random() * 2 ** 32) >>> 0));
+  brain?.reset();
   bow = 0; slow = 0; losses = {};
   prev = [duel.f[0].x, duel.f[1].x];
   sound.weather(id === 'storm' ? 0.12 : id === 'mirror' ? 0.015 : 0.04);
   sound.drum(0.5); sound.drum(0.35, 0.5);
-  tell(T().opp[id].name, T().opp[id].idea, 190);
+  if (k === 'versus') tell(t.versus, t.versusText, 150); else tell(t.opp[id].name, k === 'daily' ? t.twist[today.twist] : t.opp[id].idea, 190);
   layout();
 }
 
 function finish(who: Side): void {
-  const t = T(), i = LADDER.findIndex((o) => o.id === foe), won = who === 0;
   controls.reset(); hush();
+  if (kind === 'daily') { save.daily = dailyResult(save.daily, today.key, duel.score[0], duel.score[1]); store(); }
+  if (kind === 'ladder') ladderResult(who);
+  else simpleResult(who);
+  layout();
+  if (who === 0 || kind === 'versus') sound.win(); else sound.lose();
+}
+/** The last exchange can be seen again from the result. */
+const replayButton = (back: () => void): Child => explain(rec.frames) !== null && button(T().replayLast, () => watch(back));
+function simpleResult(who: Side): void {
+  const t = T(), s = save.daily, two = kind === 'versus', score: [number, number] = [duel.score[0], duel.score[1]];
+  show(el('div', { class: 'mid side' }, el('div', { class: 'card' },
+    el('h2', {}, two ? t.wonBy(t.players[who]) : who === 0 ? t.won : t.lost),
+    el('p', {}, `${t.record(...score)}. ${two ? '' : s && s.streak > 0 ? `${t.streak(s.streak)}.` : t.opp[foe].hint}`),
+    button(t.again, () => begin(kind, foe), 'act first'), replayButton(() => { ui.replaceChildren(); simpleResult(who); }), button(t.back, leave))));
+}
+function ladderResult(who: Side): void {
+  const t = T(), i = LADDER.findIndex((o) => o.id === foe), won = who === 0;
   const firstEnd = won && i === LADDER.length - 1 && save.beaten < LADDER.length;
   if (won) { save.beaten = Math.max(save.beaten, i + 1); store(); }
   const common = (Object.entries(losses) as [HitReason, number][]).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -199,15 +256,56 @@ function finish(who: Side): void {
     el('p', {}, won && last ? t.wonAllText : `${t.record(duel.score[0], duel.score[1])}. ${won ? '' : `${common ? t.why[common] : ''} ${t.opp[foe].hint}`}`),
     won && !last ? button(t.next, () => ladder(LADDER[i + 1]!.id), 'act first') : button(t.again, () => beginDuel(foe), 'act first'),
     won && !last && button(t.again, () => beginDuel(foe)),
+    replayButton(() => ladderResult(who)),
     button(t.opponents, () => ladder(foe)))));
-  pauseBtn.hidden = true; pad.hidden = true; controls.enabled = false;
-  if (won) sound.win(); else sound.lose();
+}
+
+// ---- Replay -----------------------------------------------------------------------
+
+/** Show the last exchange again, slowly, with the reasons beside it. */
+function watch(back: () => void): void {
+  const frames = rec.frames, v = explain(frames);
+  if (!v || film) return;
+  film = { frames, v, lanes: spans(frames, v.from, Math.min(frames.length - 1, v.hit)), pos: v.from, seen: v.from, back };
+  hush(); ui.replaceChildren(); stage.clear();
+  const t = T(), names = duelNames(), n = (x: number): string => x.toFixed(2).replace('.', save.lang === 'pt' ? ',' : '.');
+  const title = kind === 'versus' ? t.whyOf(names[v.winner]) : v.winner === 0 ? t.whyWon : t.whyLost;
+  const [w, l] = v.winner === 0 ? v.guards : [v.guards[1], v.guards[0]];
+  const facts = [t.factDist(n(v.dist), n(v.blade)), t.factGuard(t.guards[w], t.guards[l], v.match),
+    v.drawn && v.reason === 'parryEarly' ? t.factFeint : t.factTime[v.reason](n(v.off / TICKS))];
+  lessonBox.replaceChildren(el('h2', {}, title), el('dl', {}, ...facts.flatMap((f, i) => [el('dt', {}, t.facts[i]!), el('dd', {}, f)])),
+    el('footer', {}, el('button', { onclick: () => { if (film) { film.pos = film.seen = film.v.from; stage.clear(); } } }, t.replay), el('button', { onclick: endFilm }, t.resume)));
+  layout();
+  stage.roof = lessonBox.getBoundingClientRect().bottom;
+}
+function endFilm(): void {
+  if (!film) return;
+  const { back } = film;
+  film = null; stage.clear(); controls.reset(true); back(); layout();
+}
+/** Move the replay by `dt` ticks of real time. It runs at a fifth of the speed, and faster far from the end. */
+function playFilm(dt: number, visible: boolean): void {
+  const m = film!, end = Math.min(m.frames.length - 1, m.v.hit + 24);
+  m.pos = Math.min(end, m.pos + dt * (m.pos > m.v.hit + 2 ? 0.4 : m.v.hit - m.pos > 40 ? 0.45 : 0.2));
+  const i = Math.floor(m.pos), now = m.frames[i]!, was = m.frames[Math.max(0, i - 1)]!;
+  const d: Duel = { ...duel, f: now.f, phase: 'fight', events: [] };
+  while (m.seen < i) {
+    const x = m.frames[++m.seen]!, at: Duel = { ...duel, f: x.f };
+    for (const e of x.events) {
+      if (e.k === 'hit') { stage.mark(e.who === 0 ? 'win' : 'lose', at, e.who); sound.hit(); }
+      else if (e.k === 'clean' || e.k === 'rough' || e.k === 'drawn') { stage.mark(e.k, at, e.who); if (e.k !== 'drawn') sound[e.k](); }
+    }
+  }
+  if (!visible) return;
+  // The picture at `pos` lies between two recorded ticks.
+  stage.draw(d, [was.f[0].x, was.f[1].x], m.pos >= end ? 0 : m.pos - i, clock, dt * 0.4, { ...view(), practice: true });
+  stage.timeline(m.lanes, m.v.from, m.v.hit, m.pos, view(), T().span);
 }
 
 // ---- Tutorial ---------------------------------------------------------------------
 
 function beginLesson(i: number): void {
-  lesson = i; mode = 'lesson'; paused = false; brain = null; done = 0; rest = 0; missed = false; mem = newMem(); bow = 1; slow = 0;
+  lesson = i; mode = 'lesson'; paused = false; brain = null; done = 0; rest = 0; missed = false; mem = newMem(); bow = 1; slow = 0; film = null;
   paint('dojo'); ui.replaceChildren(); hush(); controls.reset(); sound.weather(0.02);
   if (i === 0) stage.clear();
   duel = startLesson(i); prev = [duel.f[0].x, duel.f[1].x];
@@ -234,7 +332,7 @@ function nextLesson(): void {
 // ---- One tick -----------------------------------------------------------------------
 
 function hear(d: Duel): void {
-  const t = T();
+  const t = T(), two = mode === 'duel' && kind === 'versus';
   for (const e of d.events) {
     const pan = 'who' in e && e.who !== null ? (e.who === 0 ? -0.35 : 0.35) : 0;
     switch (e.k) {
@@ -243,18 +341,23 @@ function hear(d: Duel): void {
       case 'cut': sound.windup(pan, e.guard === 'high' ? 0.75 : e.guard === 'low' ? 1.35 : 1); break;
       case 'parry': sound.parryTry(pan); break;
       case 'clean': sound.clean(); stage.mark('clean', d, e.who); slow = 9; slowBy = 0.3; break;
+      case 'drawn':
+        sound.drawn(pan); stage.mark('drawn', d, e.who);
+        if (two) break;
+        tell(e.who === 0 ? t.drew : t.wasDrawn, '', 45); break;
       case 'rough': sound.rough(); stage.mark('rough', d, e.who); slow = 4; slowBy = 0.4; break;
       case 'break': sound.rough(); sound.drum(0.4); stage.mark('rough', d, e.who); break;
       case 'mutual': sound.hit(); stage.mark('mutual', d, 0); slow = 34; slowBy = 0.16; if (mode === 'duel') tell(t.mutual); break;
       case 'hit':
         sound.hit(); stage.mark(e.who === 0 ? 'win' : 'lose', d, e.who); slow = 38; slowBy = 0.14;
         if (e.who === 1) losses[e.reason] = (losses[e.reason] ?? 0) + 1;
-        if (mode === 'duel') { if (e.who === 0) tell(e.quick ? t.pointYouCounter : t.pointYou); else tell(t.pointOpp, t.why[e.reason], 150); }
+        if (two) tell(t.pointTo(t.players[e.who]), '', 150, true);
+        else if (mode === 'duel') { if (e.who === 0) tell(e.quick && !explain(rec.frames)?.drawn ? t.pointYouCounter : t.pointYou, '', 150, true); else tell(t.pointOpp, t.why[e.reason], 150, true); }
         else if (e.who === 1) tell(t.pointOpp, t.why[e.reason], 90);
         break;
-      case 'timeout': sound.drum(0.5); tell(e.who === 0 ? t.timeYou : e.who === 1 ? t.timeOpp : t.timeNone, '', 130); break;
+      case 'timeout': sound.drum(0.5); tell(two && e.who !== null ? t.timeTo(t.players[e.who]) : e.who === 0 ? t.timeYou : e.who === 1 ? t.timeOpp : t.timeNone, '', 130); break;
       case 'fight': sound.drum(0.7); if (d.exchanges === 0) tell(t.fight, '', 40); break;
-      case 'reset': brain?.reset(); stage.clear(); controls.reset(); break;
+      case 'reset': brain?.reset(); stage.clear(); controls.reset(true); break;
       case 'over': finish(e.who); break;
       default:
     }
@@ -266,11 +369,9 @@ function tick(): void {
   const d = duel;
   prev = [d.f[0].x, d.f[1].x];
   if (d.phase === 'over') return;
-  if (mode === 'duel' && bow < 1) { bow = Math.min(1, bow + 1 / 110); controls.reset(); return; }
-  const f = d.f[0];
-  const mine = controls.read(f.act === 'guard' ? f.to : f.guard);
-  if (d.phase !== 'fight') { mine.cut = false; mine.parry = false; }
-  if (mode === 'duel') { step(d, mine, brain!.think(d)); }
+  if (mode === 'duel' && bow < 1) { bow = Math.min(1, bow + 1 / 110); controls.reset(true); return; }
+  const mine = controls.hands[0].read(nextGuard(d.f[0]));
+  if (mode === 'duel') { step(d, mine, brain ? brain.think(d) : controls.hands[1].read(nextGuard(d.f[1]))); rec.add(d); }
   else {
     const l = LESSONS[lesson]!;
     step(d, mine, l.partner(d, mem));
@@ -294,10 +395,11 @@ function tick(): void {
   hear(d);
 }
 
+const duelNames = (): [string, string] => { const t = T(); return kind === 'versus' ? t.players : [t.you, t.opp[foe].name]; };
 const view = (): View => {
   const t = T();
   return {
-    scene, looks: [LOOKS.player, mode === 'duel' ? LOOKS[foe] : LOOKS.dummy], names: [t.you, mode === 'duel' ? t.opp[foe].name : t.partner],
+    scene, looks: [LOOKS.player, mode === 'duel' && kind !== 'versus' ? LOOKS[foe] : LOOKS.dummy], names: mode === 'duel' ? duelNames() : [t.you, t.partner],
     guards: t.guards, points: duel.cfg.pointsToWin, practice: mode === 'lesson', cue: mode === 'lesson' && !!LESSONS[lesson]!.cue, bow,
   };
 };
@@ -335,7 +437,7 @@ function drawMenu(): void {
 let last = performance.now(), acc = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame);
-  if (import.meta.env.DEV && 'freeze' in window) return;
+  if ('freeze' in window && 'maai' in window) return;
   const dt = Math.min(6, ((now - last) / 1000) * 60);
   last = now;
   advance(dt);
@@ -344,6 +446,7 @@ function frame(now: number): void {
 function advance(dt: number, visible = true): void {
   if (mode === 'menu') { clock += dt; menuT += dt; drawMenu(); return; }
   stage.low = false;
+  if (film) { clock += dt; playFilm(dt, visible); return; }
   if (!paused) {
     let k = save.calm ? 0.78 : 1;
     if (slow > 0) { slow -= dt; if (!save.reduced) k *= slowBy; }
@@ -360,6 +463,8 @@ if (matchMedia('(pointer: coarse)').matches) controls.touch = true;
 addEventListener('pointerdown', () => sound.wake());
 addEventListener('keydown', (e) => {
   sound.wake();
+  if (e.code === 'KeyR' && !e.repeat) replayNow();
+  if (film && !e.repeat && (e.code === 'Escape' || (e.code === 'Enter' && document.activeElement === document.body))) { endFilm(); return; }
   if (e.code === 'Escape') { if (paused) resume(); else if (mode !== 'menu') pause(); }
   // Arrows move through the menus.
   if ((mode === 'menu' || paused || duel.phase === 'over') && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
@@ -369,6 +474,7 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('resize', () => { stage.resize(); layout(); });
+addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); sound.pause(document.hidden); });
 
 apply();
@@ -376,5 +482,5 @@ stage.resize();
 home();
 requestAnimationFrame(frame);
 
-// Only in development: lets a script read the duel, to test the page with real key events.
-if (import.meta.env.DEV) Object.assign(window, { maai: { get duel() { return duel; }, get mode() { return mode; }, get lesson() { return lesson; }, get done() { return done; }, advance, beginLesson, beginDuel, ladder, home, save } });
+// For tests only: `#test` lets a script read the duel, so that it can play the finished page with real key events.
+if (import.meta.env.DEV || location.hash === '#test') Object.assign(window, { maai: { get duel() { return duel; }, get mode() { return mode; }, get lesson() { return lesson; }, get done() { return done; }, get film() { return film; }, get kind() { return kind; }, get paused() { return paused; }, advance, beginLesson, begin, beginDuel, ladder, home, save } });

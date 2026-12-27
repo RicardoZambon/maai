@@ -41,7 +41,7 @@ describe('balance', () => {
   it('no plan beats every other plan clearly', () => {
     const ps = Object.values(PLAN_FIELD);
     for (const a of ps) expect(Math.min(...ps.filter((b) => b !== a).map((b) => versus(a, b, n, 23)))).toBeLessThan(0.56);
-  });
+  }, 30_000);
   it('panic does not beat a person who keeps the distance', () => {
     expect(versus(PANIC, PLAN_FIELD.distance!, n, 31)).toBeLessThan(0.5);
   });

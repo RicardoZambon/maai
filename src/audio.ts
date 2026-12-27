@@ -71,6 +71,8 @@ export class Sound {
     [2093, 3170, 4478, 5990, 7630].forEach((f, i) => this.tone(f, 1.1 - i * 0.16, 0.16 / (i + 1), { delay: 0.001 * i }));
     this.hiss(0.06, 0.4, 5200, 3000, 0.7, 'highpass', 0.002);
   }
+  /** A feint that worked: two dry wooden taps. */
+  drawn(pan: number): void { this.tone(740, 0.09, 0.2, { type: 'triangle', to: 600, pan }); this.tone(990, 0.12, 0.2, { type: 'triangle', to: 820, delay: 0.09, pan }); }
   rough(): void {
     [410, 655, 1180, 1710].forEach((f, i) => this.tone(f, 0.2, 0.15 / (i + 1), { type: 'triangle' }));
     this.hiss(0.09, 0.35, 1800, 700, 0.8, 'bandpass', 0.002);

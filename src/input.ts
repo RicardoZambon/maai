@@ -2,32 +2,75 @@ import type { Guard, Input } from './engine/rules.ts';
 
 export type Action = 'back' | 'fwd' | 'up' | 'down' | 'cut' | 'parry' | 'two' | 'high' | 'middle' | 'low';
 
-const KEYS: Record<string, Action> = {
+const SOLO: Record<string, Action> = {
   ArrowLeft: 'back', KeyA: 'back', ArrowRight: 'fwd', KeyD: 'fwd', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
   KeyJ: 'cut', KeyZ: 'cut', Space: 'cut', KeyK: 'parry', KeyX: 'parry', KeyL: 'two', KeyC: 'two',
   Digit1: 'high', Digit2: 'middle', Digit3: 'low', Digit4: 'two',
 };
+/** Two people, one keyboard. The person on the right looks to the left, so the arrows change meaning. */
+const PAIR: [Record<string, Action>, Record<string, Action>] = [
+  { KeyA: 'back', KeyD: 'fwd', KeyW: 'up', KeyS: 'down', KeyF: 'cut', KeyG: 'parry', KeyT: 'two' },
+  { ArrowRight: 'back', ArrowLeft: 'fwd', ArrowUp: 'up', ArrowDown: 'down', KeyK: 'cut', KeyL: 'parry', KeyO: 'two', Numpad1: 'cut', Numpad2: 'parry', Numpad3: 'two' },
+];
 const LINE: Guard[] = ['low', 'middle', 'high'];
 
-/** Collects keys and touches, and gives one input for each tick. */
-export class Controls {
+/** The keys and touches of one person. */
+export class Hand {
   private held = new Map<string, Action>();
   private pressed: Action[] = [];
-  private want: Guard | null = null;
-  private wantT = 0;
+
+  down(id: string, a: Action): void { this.held.delete(id); this.held.set(id, a); this.pressed.push(a); }
+  /** A key that goes down while the duel stands still. It counts only if it is still down later. */
+  hold(id: string, a: Action): void { this.held.delete(id); this.held.set(id, a); }
+  up(id: string): void { this.held.delete(id); }
+  release(): void { this.held.clear(); }
+  /** Forget everything. With `keep`, a key that is still down keeps its meaning. */
+  reset(keep = false): void { this.pressed = []; if (!keep) this.held.clear(); }
+
+  /** One input for one tick. `now` is the guard the player asked for last. */
+  read(now: Guard): Input {
+    const p = this.pressed;
+    this.pressed = [];
+    const has = (a: Action): boolean => p.includes(a);
+    let guard: Guard | undefined;
+    if (has('high')) guard = 'high';
+    if (has('middle')) guard = 'middle';
+    if (has('low')) guard = 'low';
+    if (has('up') || has('down')) {
+      const i = now === 'two' ? 1 : LINE.indexOf(now);
+      guard = LINE[Math.max(0, Math.min(2, i + (has('up') ? 1 : -1)))];
+    }
+    if (has('two')) guard = now === 'two' ? 'middle' : 'two';
+    // The newest direction wins. A press that ended before this tick still counts as one step.
+    const way = (a: Action | undefined): -1 | 0 | 1 => (a === 'fwd' ? 1 : a === 'back' ? -1 : 0);
+    const step = (a: Action): boolean => a === 'fwd' || a === 'back';
+    return { move: way([...this.held.values()].findLast(step)), tap: way(p.findLast(step)), guard, cut: has('cut'), parry: has('parry') };
+  }
+}
+
+/** Sends keys and touches to the right hand. */
+export class Controls {
+  readonly hands: [Hand, Hand] = [new Hand(), new Hand()];
+  /** Two people share the keyboard. */
+  pair = false;
   enabled = false;
   touch = false;
   onTouch: () => void = () => {};
 
   constructor(pad: HTMLElement) {
     addEventListener('keydown', (e) => {
-      const a = KEYS[e.code];
-      if (!a || !this.enabled || e.ctrlKey || e.metaKey || e.altKey) return;
-      e.preventDefault();
-      if (!e.repeat) this.down(e.code, a);
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const maps = this.pair ? PAIR : [SOLO];
+      maps.forEach((m, i) => {
+        const a = m[e.code];
+        if (!a) return;
+        if (!this.enabled) { this.hands[i]!.hold(e.code, a); return; }
+        e.preventDefault();
+        if (!e.repeat) this.hands[i]!.down(e.code, a);
+      });
     });
-    addEventListener('keyup', (e) => this.held.delete(e.code));
-    addEventListener('blur', () => this.held.clear());
+    addEventListener('keyup', (e) => { for (const h of this.hands) h.up(e.code); });
+    addEventListener('blur', () => { for (const h of this.hands) h.release(); });
     addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch' && !this.touch) { this.touch = true; this.onTouch(); }
     }, true);
@@ -36,38 +79,13 @@ export class Controls {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         b.classList.add('on');
-        if (this.enabled) this.down(id(e), b.dataset.a as Action);
+        if (this.enabled) this.hands[0].down(id(e), b.dataset.a as Action);
       });
-      const up = (e: PointerEvent): void => { this.held.delete(id(e)); b.classList.remove('on'); };
+      const up = (e: PointerEvent): void => { this.hands[0].up(id(e)); b.classList.remove('on'); };
       for (const n of ['pointerup', 'pointercancel', 'pointerleave'] as const) b.addEventListener(n, up);
       b.addEventListener('contextmenu', (e) => e.preventDefault());
     }
   }
 
-  private down(id: string, a: Action): void { this.held.set(id, a); this.pressed.push(a); }
-  reset(): void { this.pressed = []; this.want = null; this.held.clear(); }
-
-  /** `now` is the guard the player holds or is moving to. */
-  read(now: Guard): Input {
-    const held = [...this.held.values()];
-    const p = this.pressed;
-    this.pressed = [];
-    if (this.wantT > 0 && --this.wantT === 0) this.want = null;
-    const has = (a: Action): boolean => p.includes(a);
-    const base = this.want ?? now;
-    let guard: Guard | undefined;
-    if (has('high')) guard = 'high';
-    if (has('middle')) guard = 'middle';
-    if (has('low')) guard = 'low';
-    if (has('up') || has('down')) {
-      const i = base === 'two' ? 1 : LINE.indexOf(base);
-      guard = LINE[Math.max(0, Math.min(2, i + (has('up') ? 1 : -1)))];
-    }
-    if (has('two')) guard = base === 'two' ? 'middle' : 'two';
-    if (guard) { this.want = guard; this.wantT = 18; }
-    // The newest direction wins. A press that ended before this tick still counts as one step.
-    const way = (a: Action | undefined): -1 | 0 | 1 => (a === 'fwd' ? 1 : a === 'back' ? -1 : 0);
-    const step = (a: Action): boolean => a === 'fwd' || a === 'back';
-    return { move: way(held.findLast(step)), tap: way(p.findLast(step)), guard, cut: has('cut'), parry: has('parry') };
-  }
+  reset(keep = false): void { for (const h of this.hands) h.reset(keep); }
 }

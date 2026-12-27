@@ -221,6 +221,13 @@ export class Brain {
 
     // 4. Punish a person who is open.
     const open = o.act === 'recover' || o.act === 'stagger' || (o.act === 'parry' && o.left < R.parryTail + 2);
+    // The next cut may start when this recovery ends. Go in only when there is time, or stay outside.
+    const steps = Math.max(0, Math.ceil((dist - reachOf(me.guard)) / R.step));
+    const late = o.act === 'recover' && steps * 10 + windupOf(d, this.me) > left + 20 && dist > reachOf(o.guard) + 0.05;
+    if (late && dist < reachOf(o.guard) + 0.5) {
+      this.plan = { k: 'none' };
+      if (!busy) return { move: 0 };
+    }
     if (open && !busy) {
       if (this.punishRoll < 0) {
         this.punishRoll = rng.next();

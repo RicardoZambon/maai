@@ -1,4 +1,5 @@
 /** Draws one moment of a duel. It reads the rules and never changes them. */
+import type { Span } from '../replay.ts';
 import { R, SPEC, distance, isShaken, reachOf, type Duel, type Guard, type Side } from '../engine/rules.ts';
 import { bowPose, drawFigure, drawTrail, poseAt, type Look, type Pose } from './figure.ts';
 import { glyph } from './glyphs.ts';
@@ -7,7 +8,7 @@ import { THEMES, drawWeather, paintScene, type Backdrop, type SceneId } from './
 
 export const FONT = '"Hiragino Mincho ProN","Yu Mincho",YuMincho,"Palatino Linotype",Palatino,"Noto Serif",Georgia,serif';
 
-interface Mark { t: number; x: number; y: number; ang: number; kind: 'clean' | 'rough' | 'win' | 'lose' | 'mutual' }
+interface Mark { t: number; x: number; y: number; ang: number; kind: 'clean' | 'rough' | 'drawn' | 'win' | 'lose' | 'mutual' }
 
 export interface View {
   scene: SceneId;
@@ -47,7 +48,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d')!;
+    this.ctx = canvas.getContext('2d', { alpha: false })!;
   }
 
   resize(): void {
@@ -81,7 +82,7 @@ export class Stage {
     const g = kind === 'win' || kind === 'lose' ? f.guard : o.guard;
     const ang = (g === 'high' ? 0.9 : g === 'low' ? -0.75 : 0.12) * face;
     this.marks.push({ t: 0, x: (f.x + o.x) / 2, y: g === 'high' ? 1.5 : g === 'low' ? 1 : 1.25, ang: kind === 'mutual' ? 0.5 : ang, kind });
-    this.shake = kind === 'rough' ? 5 : 8;
+    if (kind !== 'drawn') this.shake = kind === 'rough' ? 5 : 8;
   }
 
   backdrop(id: SceneId, clock: number): void {
@@ -89,7 +90,6 @@ export class Stage {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const slack = this.w * (b.over - 1);
     const pan = this.zoom ? clamp(this.cam / R.arena, -1, 1) : 0;
-    ctx.drawImage(b.base, 0, 0, this.w, this.h);
     ctx.drawImage(b.far, -slack / 2 - pan * slack * 0.2, 0, this.w * b.over, this.h);
     ctx.drawImage(b.near, -slack / 2 - pan * slack * 0.48, 0, this.w * b.over, this.h);
     if (!this.reduced) drawWeather(ctx, THEMES[id], this.w, this.h, this.ground, clock);
@@ -180,6 +180,12 @@ export class Stage {
         const line: P[] = [[x - c * L, y - s * L], [x, y + 10], [x + c * L, y + s * L]];
         if (m.ang < 0 !== c < 0) line.reverse();
         brush(ctx, line, this.zoom * (m.kind === 'win' ? 0.34 : 0.24), m.kind === 'win' ? t.accent : t.ink, { alpha: a * 0.92, dry: 0.7, seed: 21, upTo: up, taper: 0.4 });
+      } else if (m.kind === 'drawn') {
+        // An empty circle: the parry met nothing.
+        const q = m.t / 30;
+        if (q > 1) continue;
+        ctx.strokeStyle = css(t.accent, 1 - q); ctx.lineWidth = 5 * (1 - q) + 1;
+        ctx.beginPath(); ctx.arc(x, y, this.zoom * (0.12 + easeOut(q) * 0.3), -1.2, 4.7); ctx.stroke();
       } else {
         const n = m.kind === 'clean' ? 11 : 6, life = m.kind === 'clean' ? 22 : 14;
         if (m.t > life) continue;
@@ -193,6 +199,31 @@ export class Stage {
       }
     }
     this.marks = this.marks.filter((m) => m.t < 120);
+  }
+
+  /** The time line of a replay: one lane for each person, and a needle for now. */
+  timeline(spans: readonly Span[], from: number, hit: number, now: number, v: View, words: Record<Span['kind'], string>): void {
+    const { ctx } = this, t = THEMES[v.scene], flat = this.h < 460, small = this.w < 620 || flat;
+    const x0 = this.w * (small ? 0.06 : 0.2), x1 = this.w * (small ? 0.94 : 0.8), h = flat ? 5 : small ? 9 : 11, gap = flat ? 16 : 34;
+    const top = Math.min(this.h - gap - 14, this.ground + (flat ? 38 : 74));
+    const at = (i: number): number => lerp(x0, x1, (i - from) / (hit + 4 - from));
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = `600 ${small ? 12 : 14}px ${FONT}`;
+    for (const s of [0, 1] as const) {
+      const y = top + s * gap, c = s === 0 ? t.accent : t.ink;
+      ctx.fillStyle = css(t.ink, 0.25); ctx.fillRect(x0, y, x1 - x0, 1.5);
+      let free = 0;
+      for (const p of spans) {
+        if (p.side !== s || p.a > now) continue;
+        const a = at(p.a), b = at(Math.min(p.b + 1, now, hit + 4));
+        if (b - a < 2) continue;
+        const faint = p.kind === 'step' || p.kind === 'open';
+        brush(ctx, [[a, y], [(a + b) / 2, y - 1], [b, y]], faint ? h * 0.55 : h, c, { alpha: faint ? 0.5 : 0.95, dry: p.kind === 'false' ? 0.95 : 0.2, seed: 3, taper: 0.05 });
+        // Words do not cover each other.
+        if (!flat && a >= free) { ctx.fillStyle = css(t.ink); ctx.fillText(words[p.kind], a, y - h); free = a + ctx.measureText(words[p.kind]).width + 6; }
+      }
+    }
+    ctx.fillStyle = css(t.ink); ctx.fillRect(at(hit) - 1, top - h * 1.6, 2, gap + h * 3);
+    ctx.fillStyle = css(t.accent); ctx.fillRect(at(Math.min(now, hit + 4)) - 1.5, top - h, 3, gap + h * 2);
   }
 
   private hud(d: Duel, v: View, dt: number): void {
@@ -218,8 +249,8 @@ export class Stage {
       // The shaken mark shows where a cut becomes slow.
       ctx.fillStyle = css(t.ink, 0.6);
       ctx.fillRect(bx + dir * L * (R.shakenBelow / 100), y + (small ? 3 : 5), 1.5, 6);
-      ctx.font = `${small ? 12 : 14}px ${FONT}`;
-      ctx.fillStyle = css(t.ink, 0.85);
+      ctx.font = `600 ${small ? 13 : 15}px ${FONT}`;
+      ctx.fillStyle = css(t.ink);
       ctx.fillText(v.guards[g], bx, y + (small ? 21 : 27));
       if (!v.practice) for (let i = 0; i < v.points; i++) {
         const cx = bx + dir * (L - 7 - i * (small ? 16 : 21)), cy = y + (small ? 17 : 22), r = small ? 5 : 6.5;

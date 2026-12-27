@@ -19,6 +19,11 @@ export const PLAN_FIELD: Record<string, Persona> = {
   'balanced': { ...BASE },
 };
 
+/** A guess at a beginner: slow eyes, bad timing, few answers. */
+export const NOVICE: Persona = {
+  ...BASE, delay: 26, timing: 8, guards: [1, 2, 1, 0.2], mirror: 0.1, depth: 0.3, attack: 0.7, strike: 0.9, feint: 0.03, parry: 0.35, evade: 0.15, stopCut: 0.25, punish: 0.35, rest: 12,
+};
+
 /** Presses the cut all the time and never answers. Composure must punish this. */
 export const PANIC: Persona = {
   ...BASE, gap: -0.6, attack: 60, strike: 60, feint: 0, parry: 0, evade: 0, stopCut: 1, rest: 0,

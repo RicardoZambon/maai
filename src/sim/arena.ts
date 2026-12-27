@@ -82,15 +82,22 @@ export function versus(a: Persona, b: Persona, n: number, seed: number, points =
   return wins / n;
 }
 
-/** Share of duels won by a hand that only walks forward and presses the cut key every `every` ticks. */
+/**
+ * Share of duels won by a hand that only walks forward and presses the cut key about every `every` ticks.
+ * The rhythm is uneven, like a real hand. A perfect rhythm gives results that depend on one tick.
+ */
 export function masher(o: Opponent, every: number, n: number, seed: number): number {
   let wins = 0;
   for (let i = 0; i < n; i++) {
     const d = newDuel({ pointsToWin: o.points, windup: [1, o.windup] });
     const mind = new Brain(o.persona, 1, new Rng(seed + i * 77));
     mind.reset();
+    const hand = new Rng(seed * 31 + i);
+    let next = hand.next() * every;
     for (let t = 1; d.phase !== 'over'; t++) {
-      step(d, { move: 1, cut: t % every === 0 }, mind.think(d));
+      const cut = t >= next;
+      if (cut) next = t + every * hand.range(0.6, 1.4);
+      step(d, { move: 1, cut }, mind.think(d));
       if (d.events.some((e) => e.k === 'reset')) mind.reset();
     }
     if (d.score[0] > d.score[1]) wins++;

@@ -17,7 +17,7 @@ if (q.get('scenes')) {
     const w = W / 3, h = H / 2, ox = (i % 3) * w, oy = Math.floor(i / 3) * h;
     const [o, k] = makeCanvas(w * dpr, h * dpr); k.scale(dpr, dpr);
     const b = paintScene(id, w, h, h * 0.8, dpr);
-    k.drawImage(b.base, 0, 0, w, h); k.drawImage(b.far, -w * 0.12, 0, w * b.over, h); k.drawImage(b.near, -w * 0.12, 0, w * b.over, h);
+ k.drawImage(b.far, -w * 0.12, 0, w * b.over, h); k.drawImage(b.near, -w * 0.12, 0, w * b.over, h);
     const d = newDuel(), m = h * 0.21;
     drawFigure(k, poseAt(d.f[0], 0, 0), w * 0.33, h * 0.8 + 2, m, 1, LOOKS.player, THEMES[id], 1, dpr);
     d.f[1].guard = (['low', 'high', 'low', 'middle', 'middle', 'two'] as Guard[])[i]!;

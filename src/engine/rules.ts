@@ -112,6 +112,8 @@ export interface Fighter {
   bare: number;
   /** Counts the cuts, so that observers can tell one from the next. */
   cuts: number;
+  /** Composure that the current cut really took. A feint cannot give back more. */
+  paid: number;
   parryWindow: number;
   bufCut: number;
   bufParry: number;
@@ -167,7 +169,7 @@ const other = (s: Side): Side => (s === 0 ? 1 : 0);
 function newFighter(x: number): Fighter {
   return {
     x, guard: 'middle', act: 'idle', t: 0, dur: 0, dir: 0, to: 'middle', quick: false,
-    composure: R.startComposure, calm: 0, opening: 0, bait: 0, bare: 0, cuts: 0, parryWindow: 0,
+    composure: R.startComposure, calm: 0, opening: 0, bait: 0, bare: 0, cuts: 0, paid: 0, parryWindow: 0,
     bufCut: 0, bufParry: 0, bufGuard: null, bufGuardT: 0, bufMove: 0, bufMoveT: 0,
   };
 }
@@ -186,6 +188,8 @@ export const reachOf = (g: Guard): number => SPEC[g].blade + SPEC[g].lunge;
 export const isShaken = (f: Fighter): boolean => f.composure < R.shakenBelow;
 /** Positive when side 0 holds more ground. */
 export const ground = (d: Duel): number => (d.f[0].x + d.f[1].x) / 2;
+/** The guard a person asked for last. A new key press starts from here. */
+export const nextGuard = (f: Fighter): Guard => f.bufGuard ?? (f.act === 'guard' ? f.to : f.guard);
 export const canFeint = (f: Fighter): boolean => f.act === 'cut' && !f.quick && f.t < f.dur * R.feintUntil;
 
 export function windupOf(d: Duel, s: Side): number {
@@ -206,16 +210,22 @@ function set(f: Fighter, act: Act, dur: number): void {
   f.dur = dur;
 }
 
-/** Move without passing the edge or the other person. */
+/** Move without passing the edge. `separate` keeps the two people apart. */
 function shift(d: Duel, s: Side, dx: number): void {
   const f = d.f[s];
-  const o = d.f[other(s)];
-  const face = s === 0 ? 1 : -1;
-  let x = f.x + dx * face;
-  if (s === 0) x = Math.min(x, o.x - R.minDistance);
-  else x = Math.max(x, o.x + R.minDistance);
-  if (dx > 0 && (x - f.x) * face < 0) x = f.x;
-  f.x = Math.max(-R.arena, Math.min(R.arena, x));
+  f.x = Math.max(-R.arena, Math.min(R.arena, f.x + (s === 0 ? dx : -dx)));
+}
+
+/** Both people move at the same time. When they meet, each one gives back a fair part of the step. */
+function separate(d: Duel, x0: number, x1: number): void {
+  const over = R.minDistance - distance(d);
+  if (over <= 0) return;
+  const a = Math.max(0, d.f[0].x - x0);
+  const b = Math.max(0, x1 - d.f[1].x);
+  if (a + b <= 0) return;
+  const k = Math.min(1, over / (a + b));
+  d.f[0].x -= a * k;
+  d.f[1].x += b * k;
 }
 
 function readInput(f: Fighter, i: Input): void {
@@ -223,6 +233,14 @@ function readInput(f: Fighter, i: Input): void {
   if (i.parry) { f.bufParry = R.buffer; f.bufCut = 0; }
   if (i.guard) { f.bufGuard = i.guard; f.bufGuardT = R.buffer + 6; }
   if (i.tap) { f.bufMove = i.tap; f.bufMoveT = R.buffer + 6; }
+}
+
+/** Old key presses are forgotten. */
+function fade(f: Fighter): void {
+  if (f.bufMoveT > 0 && --f.bufMoveT === 0) f.bufMove = 0;
+  if (f.bufCut > 0) f.bufCut--;
+  if (f.bufParry > 0) f.bufParry--;
+  if (f.bufGuardT > 0 && --f.bufGuardT === 0) f.bufGuard = null;
 }
 
 function startGuard(d: Duel, s: Side, g: Guard, ticks: number = R.guardTicks): void {
@@ -236,6 +254,11 @@ function startGuard(d: Duel, s: Side, g: Guard, ticks: number = R.guardTicks): v
 function startAction(d: Duel, s: Side, i: Input): void {
   const f = d.f[s];
   const move = i.move !== 0 ? i.move : f.bufMove;
+  // The second sword drops when composure is gone, also from busy hands.
+  if (f.guard === 'two' && f.composure <= 0 && f.opening === 0) {
+    startGuard(d, s, 'middle');
+    return;
+  }
   if (f.bufParry > 0 && f.bare === 0) {
     f.bufParry = 0;
     f.parryWindow = SPEC[f.guard].parryWindow - (isShaken(f) ? R.shakenParry : 0);
@@ -250,6 +273,7 @@ function startAction(d: Duel, s: Side, i: Input): void {
     f.quick = f.opening > 0;
     f.opening = 0;
     f.cuts++;
+    f.paid = Math.min(f.composure, R.cost.cut);
     spend(f, R.cost.cut);
     set(f, 'cut', dur);
     d.events.push({ k: 'cut', who: s, guard: f.guard, quick: f.quick });
@@ -285,7 +309,7 @@ function advance(d: Duel, s: Side, i: Input): boolean {
         f.bufCut = 0;
         if (g !== 'two' || f.composure >= R.shakenBelow) {
           d.events.push({ k: 'feint', who: s });
-          f.composure = Math.min(100, f.composure + R.feintRefund);
+          f.composure = Math.min(100, f.composure + Math.min(R.feintRefund, f.paid));
           startGuard(d, s, g, R.feintTicks);
           f.bait = R.baitTicks;
           f.bare = R.bareTicks;
@@ -306,18 +330,13 @@ function advance(d: Duel, s: Side, i: Input): boolean {
   if (f.opening > 0) f.opening--;
   if (f.bait > 0) f.bait--;
   if (f.bare > 0) f.bare--;
-  if (f.bufMoveT > 0 && --f.bufMoveT === 0) f.bufMove = 0;
-  if (f.bufCut > 0) f.bufCut--;
-  if (f.bufParry > 0) f.bufParry--;
-  if (f.bufGuardT > 0 && --f.bufGuardT === 0) f.bufGuard = null;
+  fade(f);
 
   // Composure returns to a person who is calm.
   if (f.act === 'idle' || (f.act === 'step' && f.dir > 0)) f.calm++;
   const rate = SPEC[f.guard].calm / TICKS;
   if (rate < 0) {
     f.composure = Math.max(0, f.composure + rate);
-    // The second sword drops when composure is gone.
-    if (f.composure <= 0 && f.guard === 'two' && f.act === 'idle') startGuard(d, s, 'middle');
   } else if (f.calm > R.calmDelay) {
     f.composure = Math.min(100, f.composure + rate * (f.act === 'idle' ? 1 : 0.5));
   }
@@ -333,6 +352,8 @@ function drawOut(d: Duel): void {
     const f = d.f[s];
     const v = d.f[other(s)];
     if (f.bait === 0 || v.act !== 'parry' || v.t > R.parryStart + v.parryWindow) continue;
+    // The parry is in time for the real cut, so it is a good parry.
+    if (f.act === 'cut' && f.dur - f.t <= R.parryStart + v.parryWindow - v.t) continue;
     f.bait = 0;
     if (f.act !== 'cut') f.opening = R.counterTicks;
     f.composure = Math.min(100, f.composure + R.cleanReward);
@@ -398,7 +419,9 @@ function resolve(d: Duel, impact: [boolean, boolean]): void {
   // A cut that is about to land still lands: both are cut.
   const one: Side = hits[0] ? 0 : 1;
   const v = d.f[other(one)];
-  const near = v.act === 'cut' && v.dur - v.t <= R.mutualTicks && dist <= SPEC[v.guard].blade;
+  const left = v.dur - v.t;
+  const lunge = (SPEC[v.guard].lunge * Math.min(left, R.lungeTicks)) / R.lungeTicks;
+  const near = v.act === 'cut' && left <= R.mutualTicks && dist - lunge <= SPEC[v.guard].blade + 0.001;
   d.exchanges++;
   if ((hits[0] && hits[1]) || near) {
     d.events.push({ k: 'mutual' });
@@ -407,7 +430,7 @@ function resolve(d: Duel, impact: [boolean, boolean]): void {
     d.events.push({ k: 'hit', who: one, guard: d.f[one].guard, reason: reasonFor(v), quick: d.f[one].quick });
     set(d.f[one], 'recover', SPEC[d.f[one].guard].recover);
     set(v, 'fallen', 0);
-    d.score[one]++;
+    if (!d.cfg.practice) d.score[one]++;
   }
   d.phase = 'point';
   d.t = 0;
@@ -424,9 +447,11 @@ export function step(d: Duel, a: Input, b: Input): void {
   d.tick++;
   d.t++;
   if (d.phase === 'ready') {
-    // A step pressed just before the start is not lost.
+    // A key pressed just before the start is not lost. A guard can wait longer.
     for (const [f, i] of [[d.f[0], a], [d.f[1], b]] as const) {
-      if (i.tap) { f.bufMove = i.tap; f.bufMoveT = R.buffer + 6; } else if (f.bufMoveT > 0 && --f.bufMoveT === 0) f.bufMove = 0;
+      fade(f);
+      if (f.bufGuard !== null) f.bufGuardT = R.buffer + 6;
+      readInput(f, i);
     }
     if (d.t >= R.readyTicks) {
       d.phase = 'fight';
@@ -434,8 +459,11 @@ export function step(d: Duel, a: Input, b: Input): void {
       d.events.push({ k: 'fight' });
     }
   } else if (d.phase === 'fight') {
+    const x0 = d.f[0].x;
+    const x1 = d.f[1].x;
     const i0 = advance(d, 0, a);
     const i1 = advance(d, 1, b);
+    separate(d, x0, x1);
     drawOut(d);
     if (i0 || i1) resolve(d, [i0, i1]);
     if (d.phase === 'fight' && !d.cfg.practice && d.t >= R.limitTicks) {
