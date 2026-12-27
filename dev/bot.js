@@ -35,3 +35,6 @@ function think() {
 /** Play until `stop` is true, or for `max` frames. It works in a hidden tab, because it moves the frames itself. */
 export const play = (stop, max = 6000) => { let i = 0; while (i++ < max && !stop(window.maai)) { think(); window.maai.advance(1, i % 40 === 0 || window.maai.duel.phase === 'point'); }
   window.maai.advance(0.01); return i; };
+
+/** Play at real speed in a visible tab. */
+export const live = () => { think(); requestAnimationFrame(live); };

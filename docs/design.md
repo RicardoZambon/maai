@@ -28,10 +28,10 @@ Distance sits above all of them. A step back beats a cut made from too far away.
 
 | Guard | Strength | Price |
 |---|---|---|
-| High | Longest reach. Breaks a bad parry. | Slowest wind-up and recovery. |
-| Middle | Fastest cut. Best recovery of composure. | Medium reach. |
-| Low | Fast feet. The cut carries the body forward. | Short blade line. Needs a good entry. |
-| Two swords | Parries every line cleanly. | Shortest reach. Composure drains while you hold it. |
+| High | Longest reach. A rough parry against it costs the most composure. | Slowest wind-up and recovery. |
+| Middle | Composure returns fastest. | Short reach. No surprise. |
+| Low | Fast feet. The cut carries the body forward. | The last part of the reach comes late, so a step back works well. |
+| Two swords | Fastest cut. Parries every line cleanly. | Shortest reach and shortest parry window. Composure drains while you hold it. |
 
 A parry is **clean** when your guard matches the line of the cut. Two swords match every line.
 A parry in the wrong guard is **rough**: you live, but you lose composure and ground.
@@ -73,3 +73,14 @@ Everything is drawn in code. Every sound is synthesised.
 - The engine is plain TypeScript. It runs 60 fixed steps per second and uses a seeded generator.
 - The engine knows nothing about the screen. The opponents use the same input as a player.
 - The simulator uses the same engine and the same opponents as the game.
+
+## What the simulator changed
+
+The first numbers did not work. These changes came from the results:
+
+- A miss leaves you open for longer than a blocked cut. Before this, distance had no value.
+- Composure starts at 70, not 100. Before this, panic had no price.
+- A feint gets part of the price of the cut back. Before this, nothing beat a parry.
+- A rough parry gives you the next move. Before this, the attacker could cut again for free.
+
+The results are in [balance.md](balance.md).

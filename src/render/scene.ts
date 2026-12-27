@@ -19,7 +19,7 @@ export const THEMES: Record<SceneId, Theme> = {
   dojo: theme('#c98f4e', '#21130c', '#f6e3c0', '#23536b', '#7a4520', 'dust'),
   woodcutter: theme('#c3cfcb', '#17211f', '#f7faf8', '#a23b2a', '#5c7370', 'snow'),
   heron: theme('#a9c0a4', '#14271f', '#eef4e2', '#b4472f', '#4c7059', 'mist'),
-  storm: theme('#7f8a97', '#0d1118', '#e6ecf2', '#d8a13a', '#39434f', 'rain'),
+  storm: theme('#929dab', '#0d1118', '#e6ecf2', '#d8a13a', '#39434f', 'rain'),
   mirror: theme('#b3a9c9', '#1c1631', '#f8f3ff', '#b23a5c', '#6a5c8c', 'none'),
   // Gold on indigo.
   ferryman: theme('#15204a', '#e2b95a', '#0c1330', '#c8553a', '#7f7448', 'sparks'),
@@ -114,7 +114,7 @@ export function paintScene(id: SceneId, w: number, h: number, ground: number, dp
     for (let i = 0; i < 9; i++) {
       const y = ground - u * rng.range(0.5, 1), x = rng.range(-0.1, 0.9) * W;
       const cg = fc.createRadialGradient(0, 0, 0, 0, 0, u * 0.5);
-      cg.addColorStop(0, css(t.far, 0.5)); cg.addColorStop(1, css(t.far, 0));
+      cg.addColorStop(0, css(t.far, 0.34)); cg.addColorStop(1, css(t.far, 0));
       fc.save(); fc.translate(x + u * 0.45, y); fc.scale(1.3, 0.34); fc.fillStyle = cg; fc.fillRect(-u, -u, u * 2, u * 2); fc.restore();
       brush(fc, [[x, y], [x + u * 0.35, y - u * rng.range(0.03, 0.12)], [x + u * rng.range(0.7, 1.1), y + u * 0.03]], u * rng.range(0.1, 0.2), t.far, { alpha: 0.2, dry: 0.8, seed: i });
     }

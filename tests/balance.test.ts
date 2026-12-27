@@ -3,7 +3,7 @@ import { LADDER } from '../src/ai/personas.ts';
 import { Brain } from '../src/ai/brain.ts';
 import { Rng } from '../src/engine/rng.ts';
 import { newDuel, step } from '../src/engine/rules.ts';
-import { playDuel, versus } from '../src/sim/arena.ts';
+import { masher, playDuel, versus } from '../src/sim/arena.ts';
 import { GUARD_FIELD, PANIC, PLAN_FIELD } from '../src/sim/field.ts';
 
 describe('determinism', () => {
@@ -44,6 +44,9 @@ describe('balance', () => {
   });
   it('panic does not beat a person who keeps the distance', () => {
     expect(versus(PANIC, PLAN_FIELD.distance!, n, 31)).toBeLessThan(0.5);
+  });
+  it('button mashing loses against every opponent', () => {
+    for (const o of LADDER) expect(masher(o, 6, 200, 3)).toBeLessThan(0.35);
   });
   it('the last opponent is stronger than the first', () => {
     expect(versus(LADDER[4]!.persona, LADDER[0]!.persona, n, 41, 2, undefined, 1, LADDER[0]!.windup)).toBeGreaterThan(0.75);

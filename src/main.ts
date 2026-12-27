@@ -323,9 +323,9 @@ function drawMenu(): void {
     if (up > 0.5) glyph(c, 'ai', x, y + s * 1.08, s, t.ink, { upTo: clamp(up * 2 - 1), weight: 0.105 });
   } else if (who) {
     // Lighter paper under the list keeps the text easy to read.
-    const wash = c.createLinearGradient(0, 0, tall ? w * 2.6 : w * 0.62, 0);
+    const wash = tall ? c.createLinearGradient(0, 0, 0, h * 0.78) : c.createLinearGradient(0, 0, w * 0.62, 0);
     wash.addColorStop(0, css(t.paper, 0.86)); wash.addColorStop(0.6, css(t.paper, 0.66)); wash.addColorStop(1, css(t.paper, 0));
-    c.fillStyle = wash; c.fillRect(0, 0, w, tall ? h * 0.72 : g - 6);
+    c.fillStyle = wash; c.fillRect(0, 0, w, tall ? h * 0.78 : g - 6);
     fake[0].guard = who === 'ferryman' ? 'two' : who === 'woodcutter' ? 'high' : who === 'heron' ? 'low' : 'middle';
     if (!tall) drawFigure(c, poseAt(fake[0], 0, clock), w * 0.7, g + 2, Math.min(g * 0.37, w * 0.24), -1, LOOKS[who], { ...t, sash: t.ink }, 2, 2);
     else drawFigure(c, poseAt(fake[0], 0, clock), w * 0.66, g + 2, h * 0.105, -1, LOOKS[who], { ...t, sash: t.ink }, 2, 2);

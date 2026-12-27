@@ -49,7 +49,7 @@ Beats every other row: ferryman.
 
 ## Panic
 
-A mind that presses the cut all the time and never answers.
+A mind that cuts each time it is in reach and never answers. It judges the distance perfectly, so it is not a real button masher. It shows the value of being first.
 
 | against | panic wins |
 |---|---|
@@ -63,6 +63,18 @@ A mind that presses the cut all the time and never answers.
 | storm | 82.2% |
 | mirror | 47.3% |
 | ferryman | 39.1% |
+
+## Button mashing
+
+A hand that walks forward and presses the cut key all the time.
+
+| against | 10 presses per second | one press each 0.75 s |
+|---|---|---|
+| woodcutter | 20.3% | 65.0% |
+| heron | 0.4% | 34.1% |
+| storm | 2.6% | 25.1% |
+| mirror | 0.1% | 10.0% |
+| ferryman | 0.1% | 4.5% |
 
 ## Shape of an exchange
 

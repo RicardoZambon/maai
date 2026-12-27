@@ -1,6 +1,7 @@
 import { newDuel, step, type Guard, type HitReason, type Side } from '../engine/rules.ts';
 import { Rng } from '../engine/rng.ts';
 import { Brain, type Persona } from '../ai/brain.ts';
+import type { Opponent } from '../ai/personas.ts';
 
 export interface Tally {
   games: number;
@@ -77,6 +78,22 @@ export function versus(a: Persona, b: Persona, n: number, seed: number, points =
   for (let i = 0; i < n; i++) {
     if (i % 2 === 0) wins += playDuel(a, b, seed + i * 7919, points, out, [wa, wb]) === 0 ? 1 : 0;
     else wins += playDuel(b, a, seed + i * 7919, points, out, [wb, wa]) === 1 ? 1 : 0;
+  }
+  return wins / n;
+}
+
+/** Share of duels won by a hand that only walks forward and presses the cut key every `every` ticks. */
+export function masher(o: Opponent, every: number, n: number, seed: number): number {
+  let wins = 0;
+  for (let i = 0; i < n; i++) {
+    const d = newDuel({ pointsToWin: o.points, windup: [1, o.windup] });
+    const mind = new Brain(o.persona, 1, new Rng(seed + i * 77));
+    mind.reset();
+    for (let t = 1; d.phase !== 'over'; t++) {
+      step(d, { move: 1, cut: t % every === 0 }, mind.think(d));
+      if (d.events.some((e) => e.k === 'reset')) mind.reset();
+    }
+    if (d.score[0] > d.score[1]) wins++;
   }
   return wins / n;
 }
