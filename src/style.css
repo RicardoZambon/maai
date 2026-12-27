@@ -22,12 +22,12 @@ h1, h2, p { margin: 0; font-weight: 600; }
 .sheet { width: min(26rem, 100%); }
 .sheet h1 { font-size: 4.6rem; line-height: 0.95; letter-spacing: -0.03em; }
 .sheet h2 { font-size: 1.9rem; line-height: 1.15; }
-.sheet .lead { font-size: 1.1rem; line-height: 1.5; font-weight: 500; margin: 0.9rem 0 1.9rem; max-width: min(22rem, 33vw); }
+.sheet .lead { font-size: 1.1rem; line-height: 1.5; font-weight: 500; margin: 0.8rem 0 1.3rem; max-width: min(22rem, 33vw); }
 
-.act { display: block; position: relative; font-size: 1.45rem; font-weight: 600; line-height: 1.2; padding: 0.5rem 0.2rem; }
+.act { display: block; position: relative; font-size: 1.45rem; font-weight: 600; line-height: 1.2; padding: 0.38rem 0.2rem; }
 .act::after, .opp::after { content: ""; position: absolute; left: 0; bottom: 0.2rem; height: 0.34rem; width: 100%; background: var(--accent); border-radius: 60% 20% 70% 10%; transform: scaleX(0); transform-origin: left; transition: transform 0.18s ease-out; }
 .act:hover::after, .act:focus-visible::after, .act.first::after { transform: scaleX(1); }
-.act.small { font-size: 1.05rem; margin-top: 1rem; }
+.act.small { font-size: 1.05rem; margin-top: 0.7rem; }
 
 .opp { display: block; position: relative; width: 100%; padding: 0.55rem 0.2rem 0.75rem; }
 .opp b { display: block; font-size: 1.35rem; line-height: 1.2; }
@@ -98,7 +98,8 @@ table { border-collapse: collapse; margin: 0.4rem 0 0.8rem; font-size: 1.05rem; 
   .act { font-size: 1.2rem; padding: 0.3rem 0.2rem; }
   #ui { padding-top: 3vh; }
   .sheet .act.small { margin-top: 0.2rem; }
-  #lesson, #lesson.film { top: 2.1rem; width: 47vw; padding: 0.5rem 0.9rem 0.4rem; }
+  #lesson.film { top: 3.7rem; width: 70vw; } #lesson.film dl { font-size: 0.92rem; gap: 0 0.8rem; margin: 0; line-height: 1.3; } #lesson.film h2 { font-size: 1.1rem; }
+  #lesson { top: 2.1rem; width: 47vw; padding: 0.5rem 0.9rem 0.4rem; }
   #say { top: 38%; }
   #pad button { height: 3.8rem; }
   #pad .wide { height: 2.5rem; }

@@ -15,12 +15,11 @@ moved at the right time, and understood what the other person wanted.
 3. **Commitment.** Every cut has a visible wind-up and a recovery. A miss leaves you open.
 4. **Answer.** Parry at the right moment, in the right guard, and you earn a fast counter-cut.
 
-Four actions make a circle:
+Three actions make a circle:
 
-- A cut beats a person who waits, changes guard or missed a parry.
-- A parry beats a cut.
-- A feint beats a parry.
-- A quick cut beats a feint.
+- **A parry beats a cut.** A clean parry gives a fast counter.
+- **A feint beats a parry.** A parry that meets a feint is drawn out. The other person gets a fast cut, with time for a human to react.
+- **A cut beats a feint.** The hands are busy after a feint, so there is no parry for a moment.
 
 Distance sits above all of them. A step back beats a cut made from too far away.
 
@@ -60,7 +59,11 @@ Each opponent is one clear idea, and each idea asks one question.
 | The Mirror | Copies your guard and parries | Can you deceive? |
 | The Ferryman | Two swords, and learns your habits | Can you change? |
 
-All of them play by the same rules as you. They see you with a human delay. They never read your input.
+All of them play by the same rules as you. They see your guard and your cuts with a human delay. They never read your input.
+There is one exception: they judge the distance without a delay when they start an attack.
+
+The Woodcutter and the Storm remember a point that they lost to a first cut. The next time, they may cut at a person who walks in.
+The Ferryman counts your false cuts, and answers a habit with a real cut.
 
 ## Look and sound
 
@@ -82,5 +85,22 @@ The first numbers did not work. These changes came from the results:
 - Composure starts at 70, not 100. Before this, panic had no price.
 - A feint gets part of the price of the cut back. Before this, nothing beat a parry.
 - A rough parry gives you the next move. Before this, the attacker could cut again for free.
+
+The second round changed more:
+
+- Opponents lost most of their planned feints, because they pressed the cut during a step. The feint looked weak, but the mind was wrong.
+- A feint now draws out a parry and gives a fast cut. Feint against parry went from 51% to about 70% of duels.
+- A miss costs a little less, and a step back costs a little more. Without this, distance beat every plan.
+- Opponents no longer walk into a person who swings at the air. Without this, button mashing worked.
+- The test hand for button mashing has an uneven rhythm now.
+
+A fresh review of the rules found more:
+
+- Two swords now drop at zero composure, also when the hands are busy.
+- A feint cannot create composure.
+- Two people who meet share the ground fairly.
+- A cut that is about to land counts the rest of its lunge.
+- Keys that are held through a pause or a new exchange still work.
+- The game pauses when the window loses focus.
 
 The results are in [balance.md](balance.md).

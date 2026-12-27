@@ -20,7 +20,7 @@ export const BASE = base;
 export const LADDER: Opponent[] = [
   {
     id: 'woodcutter', windup: 1.35, points: 2,
-    persona: { ...base, delay: 20, timing: 5, guards: [1, 0, 0, 0], restless: 0.1, mirror: 0, gap: -0.05, attack: 0.65, strike: 1, feint: 0, parry: 0.2, evade: 0.1, stopCut: 0.05, punish: 0.5, burnt: 0.8, rest: 20 },
+    persona: { ...base, delay: 24, timing: 5, guards: [1, 0, 0, 0], restless: 0.1, mirror: 0, gap: -0.05, attack: 0.45, strike: 0.5, feint: 0, parry: 0.2, evade: 0.1, stopCut: 0.05, punish: 0.5, burnt: 0.9, rest: 20 },
   },
   {
     id: 'heron', windup: 1.12, points: 2,

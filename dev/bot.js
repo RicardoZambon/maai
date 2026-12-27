@@ -5,10 +5,10 @@ const later = (fn, t) => queue.push([n + t, fn]);
 const tap = (code) => { key(code); later(() => key(code, 'keyup'), 3); };
 let hold = 0, n = 0;
 const guardKey = { high: 'Digit1', middle: 'Digit2', low: 'Digit3', two: 'Digit4' };
-const reach = { high: 2.2, middle: 1.71, low: 1.85, two: 1.65 };
+const reach = { high: 2.2, middle: 1.71, low: 1.85, two: 1.66 };
 export const state = { skill: 1 };
 function think() {
-  const m = window.maai, d = m.duel; n++;
+  const m = window.maai, d = m.duel; n++; if (m.film) return;
   const due = queue.filter((q) => q[0] <= n); queue = queue.filter((q) => q[0] > n); due.forEach((q) => q[1]());
   if (m.mode === 'menu' || d.phase !== 'fight') return;
   const [a, b] = d.f, dist = b.x - a.x, L = m.mode === 'lesson' ? m.lesson : -1;

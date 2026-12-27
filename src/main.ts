@@ -266,7 +266,7 @@ function ladderResult(who: Side): void {
 function watch(back: () => void): void {
   const frames = rec.frames, v = explain(frames);
   if (!v || film) return;
-  film = { frames, v, lanes: spans(frames, v.from, Math.min(frames.length - 1, v.hit)), pos: v.from, seen: v.from, back };
+  film = { frames, v, lanes: spans(frames, v.from, v.hit - 1), pos: v.from, seen: v.from, back };
   hush(); ui.replaceChildren(); stage.clear();
   const t = T(), names = duelNames(), n = (x: number): string => x.toFixed(2).replace('.', save.lang === 'pt' ? ',' : '.');
   const title = kind === 'versus' ? t.whyOf(names[v.winner]) : v.winner === 0 ? t.whyWon : t.whyLost;
@@ -276,7 +276,8 @@ function watch(back: () => void): void {
   lessonBox.replaceChildren(el('h2', {}, title), el('dl', {}, ...facts.flatMap((f, i) => [el('dt', {}, t.facts[i]!), el('dd', {}, f)])),
     el('footer', {}, el('button', { onclick: () => { if (film) { film.pos = film.seen = film.v.from; stage.clear(); } } }, t.replay), el('button', { onclick: endFilm }, t.resume)));
   layout();
-  stage.roof = lessonBox.getBoundingClientRect().bottom;
+  // A raised sword needs room above the head.
+  stage.roof = lessonBox.getBoundingClientRect().bottom + (innerHeight < 460 ? 0 : innerHeight * 0.05);
 }
 function endFilm(): void {
   if (!film) return;
@@ -473,7 +474,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 });
-addEventListener('resize', () => { stage.resize(); layout(); });
+addEventListener('resize', () => { stage.resize(); layout(); advance(0); });
 addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); sound.pause(document.hidden); });
 

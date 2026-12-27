@@ -1,9 +1,19 @@
 # Balance
 
 Made by `npm run sim -- --save`. Each pair plays 2000 duels to two points, with swapped sides.
-The run has 80000 duels. The seed is fixed, so the numbers repeat.
+The run has 90000 duels. The seed is fixed, so the numbers repeat.
 
 "Best mix" is how often a perfect player would use each row. A row at 100% would mean that it dominates.
+
+## Cut, parry, feint
+
+Two people stand in reach. Each one has decided on one answer, and has human eyes and an uneven hand. An exchange without a point counts as half.
+
+| points for | cut | parry | feint | best mix |
+|---|---|---|---|---|
+| **cut** | · | 14.8% | 100.0% | 36.9% |
+| **parry** | 85.2% | · | 0.0% | 37.0% |
+| **feint** | 0.0% | 100.0% | · | 26.1% |
 
 ## Guards
 
@@ -11,11 +21,11 @@ Same mind, same skill. Only the guard is different.
 
 | wins against | high only | middle only | low only | two swords | mixed | average | best mix |
 |---|---|---|---|---|---|---|---|
-| **high only** | · | 53.0% | 43.6% | 58.8% | 48.4% | 51.0% | 0.0% |
-| **middle only** | 47.0% | · | 52.4% | 43.6% | 51.6% | 48.7% | 33.4% |
-| **low only** | 56.4% | 47.6% | · | 54.4% | 51.6% | 52.5% | 48.2% |
-| **two swords** | 41.2% | 56.4% | 45.6% | · | 51.2% | 48.6% | 18.4% |
-| **mixed** | 51.6% | 48.4% | 48.4% | 48.8% | · | 49.3% | 0.0% |
+| **high only** | · | 53.3% | 45.9% | 51.6% | 52.0% | 50.7% | 0.0% |
+| **middle only** | 46.7% | · | 55.5% | 44.0% | 50.5% | 49.2% | 23.7% |
+| **low only** | 54.1% | 44.5% | · | 53.5% | 50.4% | 50.6% | 39.9% |
+| **two swords** | 48.4% | 56.0% | 46.5% | · | 54.4% | 51.3% | 36.4% |
+| **mixed** | 48.0% | 49.5% | 49.6% | 45.6% | · | 48.2% | 0.0% |
 
 No row beats every other row.
 
@@ -25,11 +35,11 @@ Same reaction time and timing. Only the plan is different.
 
 | wins against | rush | parry | distance | feint | balanced | average | best mix |
 |---|---|---|---|---|---|---|---|
-| **rush** | · | 34.2% | 34.3% | 45.7% | 36.7% | 37.7% | 0.0% |
-| **parry** | 65.8% | · | 50.4% | 48.8% | 53.6% | 54.6% | 76.9% |
-| **distance** | 65.7% | 49.6% | · | 55.3% | 53.2% | 56.0% | 17.4% |
-| **feint** | 54.3% | 51.2% | 44.7% | · | 51.6% | 50.5% | 5.7% |
-| **balanced** | 63.3% | 46.4% | 46.8% | 48.4% | · | 51.2% | 0.0% |
+| **rush** | · | 37.6% | 37.4% | 63.2% | 42.0% | 45.1% | 0.0% |
+| **parry** | 62.4% | · | 53.8% | 28.5% | 50.5% | 48.8% | 0.6% |
+| **distance** | 62.6% | 46.2% | · | 50.1% | 50.6% | 52.4% | 83.8% |
+| **feint** | 36.8% | 71.5% | 49.9% | · | 60.2% | 54.6% | 15.7% |
+| **balanced** | 58.0% | 49.5% | 49.4% | 39.8% | · | 49.2% | 0.0% |
 
 No row beats every other row.
 
@@ -39,13 +49,25 @@ The five opponents of the ladder, with their ladder wind-up. The order should ri
 
 | wins against | woodcutter | heron | storm | mirror | ferryman | average | best mix |
 |---|---|---|---|---|---|---|---|
-| **woodcutter** | · | 25.6% | 25.3% | 17.0% | 10.3% | 19.5% | 0.0% |
-| **heron** | 74.4% | · | 44.8% | 34.6% | 35.9% | 47.5% | 0.0% |
-| **storm** | 74.7% | 55.3% | · | 37.3% | 31.6% | 49.7% | 0.0% |
-| **mirror** | 83.0% | 65.3% | 62.7% | · | 42.4% | 63.4% | 0.0% |
-| **ferryman** | 89.7% | 64.1% | 68.4% | 57.6% | · | 70.0% | 100.0% |
+| **woodcutter** | · | 21.2% | 23.5% | 15.3% | 9.8% | 17.5% | 0.0% |
+| **heron** | 78.8% | · | 49.1% | 35.4% | 32.9% | 49.0% | 0.0% |
+| **storm** | 76.5% | 50.9% | · | 47.6% | 41.0% | 54.0% | 0.0% |
+| **mirror** | 84.7% | 64.7% | 52.4% | · | 40.2% | 60.5% | 0.0% |
+| **ferryman** | 90.2% | 67.2% | 59.0% | 59.8% | · | 69.0% | 100.0% |
 
 Beats every other row: ferryman.
+
+## A beginner
+
+A guess at a beginner: slow eyes, bad timing, few answers. It is a model, not a person.
+
+| against | beginner wins |
+|---|---|
+| woodcutter | 51.1% |
+| heron | 42.5% |
+| storm | 25.6% |
+| mirror | 19.1% |
+| ferryman | 17.9% |
 
 ## Panic
 
@@ -53,52 +75,52 @@ A mind that cuts each time it is in reach and never answers. It judges the dista
 
 | against | panic wins |
 |---|---|
-| rush | 78.1% |
-| parry | 48.6% |
-| distance | 42.4% |
-| feint | 65.1% |
-| balanced | 52.8% |
-| woodcutter | 97.2% |
-| heron | 62.9% |
-| storm | 82.2% |
-| mirror | 47.3% |
-| ferryman | 39.1% |
+| rush | 77.7% |
+| parry | 46.7% |
+| distance | 43.3% |
+| feint | 81.7% |
+| balanced | 56.1% |
+| woodcutter | 68.0% |
+| heron | 65.8% |
+| storm | 67.4% |
+| mirror | 47.5% |
+| ferryman | 49.9% |
 
 ## Button mashing
 
-A hand that walks forward and presses the cut key all the time.
+A hand that walks forward and presses the cut key all the time, in an uneven rhythm.
 
 | against | 10 presses per second | one press each 0.75 s |
 |---|---|---|
-| woodcutter | 20.3% | 65.0% |
-| heron | 0.4% | 34.1% |
-| storm | 2.6% | 25.1% |
-| mirror | 0.1% | 10.0% |
-| ferryman | 0.1% | 4.5% |
+| woodcutter | 7.1% | 66.8% |
+| heron | 0.1% | 26.2% |
+| storm | 17.5% | 27.5% |
+| mirror | 6.3% | 10.8% |
+| ferryman | 0.0% | 6.6% |
 
 ## Shape of an exchange
 
 | | guards | plans | opponents |
 |---|---|---|---|
-| Seconds of fight | 4.6 | 3.3 | 2.9 |
-| Cuts started | 2.36 | 2.17 | 2.17 |
-| Cuts that miss | 18.3% | 13.4% | 12.7% |
-| Clean parries | 0.18 | 0.25 | 0.21 |
-| Rough parries | 0.23 | 0.16 | 0.14 |
-| Broken guards | 0.202 | 0.090 | 0.087 |
-| Feints | 0.08 | 0.11 | 0.10 |
-| Both cut | 6.2% | 7.2% | 8.0% |
-| Incense burned out | 0.2% | 0.3% | 0.1% |
-| Won by counter | 18.8% | 26.8% | 23.4% |
-| Won from high | 23.7% | 21.9% | 26.5% |
-| Won from middle | 34.4% | 49.7% | 35.0% |
-| Won from low | 25.0% | 23.6% | 30.3% |
-| Won from two | 16.9% | 4.9% | 8.3% |
-| Loser was: waiting | 16.3% | 12.7% | 15.0% |
-| Loser was: parryEarly | 10.4% | 7.3% | 5.8% |
-| Loser was: parryLate | 7.6% | 6.5% | 4.2% |
-| Loser was: cutting | 19.2% | 22.2% | 29.4% |
-| Loser was: recovering | 14.5% | 12.9% | 10.8% |
-| Loser was: guard | 1.2% | 1.6% | 1.0% |
-| Loser was: stepping | 10.4% | 9.1% | 9.9% |
-| Loser was: staggered | 20.4% | 27.6% | 23.8% |
+| Seconds of fight | 4.5 | 3.3 | 3.0 |
+| Cuts started | 2.42 | 2.28 | 2.22 |
+| Cuts that miss | 16.8% | 12.1% | 11.9% |
+| Clean parries | 0.17 | 0.21 | 0.18 |
+| Rough parries | 0.19 | 0.13 | 0.12 |
+| Broken guards | 0.182 | 0.083 | 0.074 |
+| Feints | 0.24 | 0.33 | 0.30 |
+| Both cut | 5.3% | 5.4% | 5.1% |
+| Incense burned out | 0.3% | 0.3% | 0.1% |
+| Won by counter | 22.0% | 26.3% | 21.5% |
+| Won from high | 25.5% | 25.9% | 29.2% |
+| Won from middle | 35.9% | 47.1% | 33.9% |
+| Won from low | 22.3% | 22.6% | 29.7% |
+| Won from two | 16.4% | 4.4% | 7.2% |
+| Loser was: waiting | 15.9% | 13.1% | 21.6% |
+| Loser was: parryEarly | 16.9% | 16.2% | 10.8% |
+| Loser was: parryLate | 6.9% | 5.5% | 3.7% |
+| Loser was: cutting | 18.4% | 21.1% | 24.3% |
+| Loser was: recovering | 10.6% | 9.9% | 6.3% |
+| Loser was: guard | 1.4% | 2.0% | 1.2% |
+| Loser was: stepping | 10.8% | 9.2% | 12.4% |
+| Loser was: staggered | 19.1% | 23.1% | 19.6% |
