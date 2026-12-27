@@ -65,7 +65,9 @@ export class Controls {
     }
     if (has('two')) guard = base === 'two' ? 'middle' : 'two';
     if (guard) { this.want = guard; this.wantT = 18; }
-    const fwd = held.includes('fwd') || has('fwd'), back = held.includes('back') || has('back');
-    return { move: fwd === back ? 0 : fwd ? 1 : -1, guard, cut: has('cut'), parry: has('parry') };
+    // The newest direction wins. A press that ended before this tick still counts as one step.
+    const way = (a: Action | undefined): -1 | 0 | 1 => (a === 'fwd' ? 1 : a === 'back' ? -1 : 0);
+    const step = (a: Action): boolean => a === 'fwd' || a === 'back';
+    return { move: way(held.findLast(step)), tap: way(p.findLast(step)), guard, cut: has('cut'), parry: has('parry') };
   }
 }

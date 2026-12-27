@@ -12,15 +12,15 @@ export interface Opponent {
 
 const base: Persona = {
   delay: 16, timing: 3, guards: [1, 1, 1, 0.3], restless: 0.4, mirror: 0.3, gap: 0.12, depth: 0.2,
-  attack: 0.55, strike: 0.7, feint: 0.15, parry: 0.62, evade: 0.3, stopCut: 0.03, punish: 0.8, rest: 30, learn: 0,
+  attack: 0.55, strike: 0.7, feint: 0.15, parry: 0.62, evade: 0.3, stopCut: 0.03, punish: 0.8, meet: 0, burnt: 0, rest: 30, learn: 0,
 };
 /** An average fighter. The guard and strategy tests change one thing at a time from here. */
 export const BASE = base;
 
 export const LADDER: Opponent[] = [
   {
-    id: 'woodcutter', windup: 1.25, points: 2,
-    persona: { ...base, delay: 20, timing: 5, guards: [1, 0, 0, 0], restless: 0.1, mirror: 0, gap: -0.05, attack: 0.9, strike: 1.5, feint: 0, parry: 0.35, evade: 0.1, stopCut: 0.05, punish: 0.5, rest: 20 },
+    id: 'woodcutter', windup: 1.35, points: 2,
+    persona: { ...base, delay: 20, timing: 5, guards: [1, 0, 0, 0], restless: 0.1, mirror: 0, gap: -0.05, attack: 0.65, strike: 1, feint: 0, parry: 0.2, evade: 0.1, stopCut: 0.05, punish: 0.5, burnt: 0.8, rest: 20 },
   },
   {
     id: 'heron', windup: 1.12, points: 2,
@@ -28,7 +28,7 @@ export const LADDER: Opponent[] = [
   },
   {
     id: 'storm', windup: 1.05, points: 2,
-    persona: { ...base, delay: 16, timing: 3, guards: [0.6, 1.4, 0.7, 0], restless: 0.6, mirror: 0, gap: -0.15, depth: 0.25, attack: 1.4, strike: 2, feint: 0.45, parry: 0.68, evade: 0.05, stopCut: 0.15, punish: 0.85, rest: 14 },
+    persona: { ...base, delay: 16, timing: 3, guards: [0.6, 1.4, 0.7, 0], restless: 0.6, mirror: 0, gap: -0.15, depth: 0.25, attack: 1.4, strike: 2, feint: 0.45, parry: 0.68, evade: 0.05, stopCut: 0.15, punish: 0.85, meet: 0.1, burnt: 0.3, rest: 14 },
   },
   {
     id: 'mirror', windup: 1, points: 2,

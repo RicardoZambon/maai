@@ -32,6 +32,10 @@ export interface Persona {
   stopCut: number;
   /** Chance to cut a person who is open. */
   punish: number;
+  /** Chance to cut first at a person who walks into reach. */
+  meet: number;
+  /** Added to `meet` after each point lost to a first cut. The same trick works one time. */
+  burnt: number;
   /** Composure under which the mind rests. */
   rest: number;
   /** 0 to 1. How much the mind adapts to the habits of the opponent. */
@@ -52,7 +56,7 @@ type Plan =
   | { k: 'parry'; at: number }
   | { k: 'evade'; until: number }
   | { k: 'attack'; feint: boolean; until: number; depth?: number }
-  | { k: 'feintOff'; at: number; to: Guard };
+  | { k: 'feintOff'; at: number; by: number; to: Guard };
 
 export class Brain {
   private seen: Seen[] = [];
@@ -65,6 +69,14 @@ export class Brain {
   /** Habits of the opponent: how often a feint drew a parry, how often a cut met one. */
   private drewParry = 1;
   private threats = 2;
+  /** How often the cuts of the opponent were false. */
+  private falseCuts = 0;
+  private cutsMet = 3;
+  private lastSeen: Act = 'idle';
+  private metRoll = -1;
+  private wary = 0;
+  /** Cuts of both people in this exchange. */
+  private quiet = true;
   private cutSeen: Record<Guard, number> = { high: 1, middle: 1, low: 1, two: 1 };
   readonly p: Persona;
   private readonly me: Side;
@@ -82,6 +94,9 @@ export class Brain {
     this.plan = { k: 'none' };
     this.answered = -1;
     this.punishRoll = -1;
+    this.metRoll = -1;
+    this.quiet = true;
+    this.lastSeen = 'idle';
     this.want = this.pickGuard('middle');
   }
 
@@ -117,7 +132,13 @@ export class Brain {
     this.seen.push({ x: op.x, guard: op.guard, act: op.act, left: op.dur - op.t, cuts: op.cuts, dir: op.dir });
     if (this.seen.length > p.delay) this.seen.shift();
     const o = this.seen[0]!;
-    if (d.phase !== 'fight') return { move: 0 };
+    if (d.phase !== 'fight') {
+      if (d.phase === 'point' && me.act === 'fallen' && op.act !== 'fallen' && op.cuts === 1 && this.quiet) {
+        this.quiet = false;
+        this.wary += p.burnt;
+      }
+      return { move: 0 };
+    }
 
     // The mind knows its own delay, so it can place the impact in time.
     const left = o.left - (this.seen.length - 1);
@@ -126,10 +147,15 @@ export class Brain {
     const plan = this.plan;
     const busy = me.act !== 'idle' && me.act !== 'step';
 
+    if (this.lastSeen === 'cut' && o.act === 'guard') this.falseCuts++;
+    this.lastSeen = o.act;
+
     // 1. Finish a feint.
     if (plan.k === 'feintOff') {
+      // A cut asked for during a step starts when the step ends.
+      if (me.act === 'step' && this.tick < plan.by) return { move: 0 };
       if (me.act !== 'cut') this.plan = { k: 'none' };
-      else if (this.tick >= plan.at && canFeint(me)) {
+      else if (me.t >= plan.at && canFeint(me)) {
         // The real cut follows the false one.
         this.plan = { k: 'attack', feint: false, until: this.tick + 45 };
         this.want = plan.to;
@@ -155,6 +181,7 @@ export class Brain {
     if (o.act === 'cut' && o.cuts !== this.answered && !busy) {
       this.answered = o.cuts;
       this.cutSeen[o.guard]++;
+      this.cutsMet++;
       const danger = reachOf(o.guard) + 0.12;
       if (dist < danger) {
         const mustRead = isShaken(me) ? 0.8 : 1;
@@ -165,10 +192,12 @@ export class Brain {
         // One step back is not enough against a deep cut. Then the hands must answer.
         const far = room && edge < 0.42;
         const evade = far ? p.evade * 1.2 : 0;
-        const parry = (p.parry + (far ? 0 : p.evade * 0.6)) * (match ? 1.1 : 0.9);
+        // A mind that saw many false cuts parries less and cuts into them.
+        const doubt = p.learn * Math.max(0, this.falseCuts / this.cutsMet - 0.15);
+        const parry = (p.parry + (far ? 0 : p.evade * 0.6)) * (match ? 1.1 : 0.9) * (1 - Math.min(0.7, doubt));
         if (r < parry) this.plan = { k: 'parry', at: this.tick + left - 7 + rng.bell(p.timing) };
         else if (r < parry + evade) this.plan = { k: 'evade', until: this.tick + Math.max(4, left) };
-        else if (r < parry + evade + p.stopCut) { this.plan = { k: 'none' }; return { move: 0, cut: true }; }
+        else if (r < parry + evade + p.stopCut + doubt) { this.plan = { k: 'none' }; return { move: 0, cut: true }; }
       } else {
         // The cut is too far away. Do not walk into it: wait and use the miss.
         this.plan = { k: 'evade', until: this.tick + Math.max(4, left) };
@@ -205,6 +234,14 @@ export class Brain {
     } else if (!open) this.punishRoll = -1;
 
     if (busy) return { move: 0 };
+
+    // A person who walks in without care meets a cut.
+    const coming = o.act === 'step' && o.dir > 0;
+    if (!coming && dist > reachOf(me.guard) + 0.5) this.metRoll = -1;
+    if (coming && p.meet + this.wary > 0 && me.composure >= 30 && real <= reachOf(me.guard) + 0.3) {
+      if (this.metRoll < 0) this.metRoll = rng.next();
+      if (this.metRoll < p.meet + this.wary) { this.metRoll = 1; return { move: 0, cut: true }; }
+    }
 
     // 5. Choose a guard.
     if (this.perSecond(p.restless)) this.want = this.pickGuard(o.guard);
@@ -245,7 +282,7 @@ export class Brain {
       const dur = windupOf(d, this.me);
       let to = this.pickGuard(g);
       if (to === g || to === 'two') to = g === 'middle' ? 'high' : 'middle';
-      this.plan = { k: 'feintOff', at: this.tick + Math.floor(dur * (R.feintUntil - 0.12)), to };
+      this.plan = { k: 'feintOff', at: Math.floor(dur * (R.feintUntil - 0.12)), by: this.tick + R.buffer, to };
     }
     return { move: 0, cut: true };
   }

@@ -29,7 +29,7 @@ export const SPEC: Record<Guard, GuardSpec> = {
   high: { windup: 29, recover: 32, blade: 2.05, lunge: 0.15, stepTicks: 11, parryWindow: 8, weight: 36, calm: 9 },
   middle: { windup: 27, recover: 28, blade: 1.56, lunge: 0.15, stepTicks: 10, parryWindow: 9, weight: 28, calm: 13 },
   low: { windup: 26, recover: 26, blade: 1.25, lunge: 0.6, stepTicks: 8, parryWindow: 9, weight: 30, calm: 10 },
-  two: { windup: 25, recover: 28, blade: 1.55, lunge: 0.1, stepTicks: 10, parryWindow: 7, weight: 28, calm: -6 },
+  two: { windup: 25, recover: 28, blade: 1.56, lunge: 0.1, stepTicks: 10, parryWindow: 8, weight: 28, calm: -4 },
 };
 
 export const R = {
@@ -48,7 +48,7 @@ export const R = {
   feintUntil: 0.55,
   lungeTicks: 8,
   /** Extra ticks a fighter is open when the cut meets only air. */
-  missTicks: 16,
+  missTicks: 14,
   parryStart: 2,
   parryTail: 24,
   roughRecover: 14,
@@ -63,10 +63,14 @@ export const R = {
   shakenWindup: 1.5,
   shakenParry: 3,
   calmDelay: 18,
-  cost: { cut: 24, parry: 21, guard: 3, two: 18, back: 5, staggered: 12, miss: 12, blocked: 8 },
+  cost: { cut: 24, parry: 21, guard: 3, two: 18, back: 7, staggered: 12, miss: 12, blocked: 8 },
   cleanReward: 10,
   /** A feint gets part of the price of the cut back. */
   feintRefund: 16,
+  /** For this long after a feint, a parry by the other person counts as drawn out. */
+  baitTicks: 34,
+  /** The hands are busy after a feint. No parry for this long. */
+  bareTicks: 22,
   readyTicks: 75,
   pointTicks: 130,
   limitTicks: 40 * TICKS,
@@ -76,6 +80,8 @@ export const R = {
 export interface Input {
   /** 1 steps toward the opponent, -1 steps away. */
   move: -1 | 0 | 1;
+  /** A new press of a step key. It is kept for a moment, so a very short press still gives one step. */
+  tap?: -1 | 0 | 1 | undefined;
   guard?: Guard | undefined;
   cut?: boolean | undefined;
   parry?: boolean | undefined;
@@ -100,6 +106,10 @@ export interface Fighter {
   calm: number;
   /** Ticks left to start a fast counter. */
   opening: number;
+  /** Ticks left in which a parry against the last feint is a mistake. */
+  bait: number;
+  /** Ticks left without a parry after a feint. */
+  bare: number;
   /** Counts the cuts, so that observers can tell one from the next. */
   cuts: number;
   parryWindow: number;
@@ -107,6 +117,8 @@ export interface Fighter {
   bufParry: number;
   bufGuard: Guard | null;
   bufGuardT: number;
+  bufMove: -1 | 0 | 1;
+  bufMoveT: number;
 }
 
 /** What the loser was doing when the blade arrived. The game uses it to explain a loss. */
@@ -115,6 +127,8 @@ export type HitReason = 'waiting' | 'parryEarly' | 'parryLate' | 'cutting' | 're
 export type DuelEvent =
   | { k: 'cut'; who: Side; guard: Guard; quick: boolean }
   | { k: 'feint'; who: Side }
+  /** The feint of `who` drew a parry. */
+  | { k: 'drawn'; who: Side }
   | { k: 'step'; who: Side; dir: -1 | 1 }
   | { k: 'guard'; who: Side; to: Guard }
   | { k: 'parry'; who: Side }
@@ -153,8 +167,8 @@ const other = (s: Side): Side => (s === 0 ? 1 : 0);
 function newFighter(x: number): Fighter {
   return {
     x, guard: 'middle', act: 'idle', t: 0, dur: 0, dir: 0, to: 'middle', quick: false,
-    composure: R.startComposure, calm: 0, opening: 0, cuts: 0, parryWindow: 0,
-    bufCut: 0, bufParry: 0, bufGuard: null, bufGuardT: 0,
+    composure: R.startComposure, calm: 0, opening: 0, bait: 0, bare: 0, cuts: 0, parryWindow: 0,
+    bufCut: 0, bufParry: 0, bufGuard: null, bufGuardT: 0, bufMove: 0, bufMoveT: 0,
   };
 }
 
@@ -208,6 +222,7 @@ function readInput(f: Fighter, i: Input): void {
   if (i.cut) { f.bufCut = R.buffer; f.bufParry = 0; }
   if (i.parry) { f.bufParry = R.buffer; f.bufCut = 0; }
   if (i.guard) { f.bufGuard = i.guard; f.bufGuardT = R.buffer + 6; }
+  if (i.tap) { f.bufMove = i.tap; f.bufMoveT = R.buffer + 6; }
 }
 
 function startGuard(d: Duel, s: Side, g: Guard, ticks: number = R.guardTicks): void {
@@ -220,7 +235,8 @@ function startGuard(d: Duel, s: Side, g: Guard, ticks: number = R.guardTicks): v
 
 function startAction(d: Duel, s: Side, i: Input): void {
   const f = d.f[s];
-  if (f.bufParry > 0) {
+  const move = i.move !== 0 ? i.move : f.bufMove;
+  if (f.bufParry > 0 && f.bare === 0) {
     f.bufParry = 0;
     f.parryWindow = SPEC[f.guard].parryWindow - (isShaken(f) ? R.shakenParry : 0);
     spend(f, R.cost.parry);
@@ -242,11 +258,12 @@ function startAction(d: Duel, s: Side, i: Input): void {
     f.bufGuard = null;
     // Two swords need a calm mind.
     if (g !== 'two' || f.composure >= R.shakenBelow) startGuard(d, s, g);
-  } else if (i.move !== 0) {
-    f.dir = i.move;
-    if (i.move < 0) spend(f, R.cost.back);
-    set(f, 'step', SPEC[f.guard].stepTicks + (i.move < 0 ? R.backTicks : 0));
-    d.events.push({ k: 'step', who: s, dir: i.move });
+  } else if (move !== 0) {
+    f.bufMove = 0;
+    f.dir = move;
+    if (move < 0) spend(f, R.cost.back);
+    set(f, 'step', SPEC[f.guard].stepTicks + (move < 0 ? R.backTicks : 0));
+    d.events.push({ k: 'step', who: s, dir: move });
   }
 }
 
@@ -270,6 +287,8 @@ function advance(d: Duel, s: Side, i: Input): boolean {
           d.events.push({ k: 'feint', who: s });
           f.composure = Math.min(100, f.composure + R.feintRefund);
           startGuard(d, s, g, R.feintTicks);
+          f.bait = R.baitTicks;
+          f.bare = R.bareTicks;
         }
       } else if (f.dur - f.t < R.lungeTicks) {
         shift(d, s, SPEC[f.guard].lunge / R.lungeTicks);
@@ -282,9 +301,12 @@ function advance(d: Duel, s: Side, i: Input): boolean {
     }
   }
   // A parry can stop a step. The hands are faster than the feet.
-  if (f.act === 'idle' || (f.act === 'step' && f.bufParry > 0)) startAction(d, s, i);
+  if (f.act === 'idle' || (f.act === 'step' && f.bufParry > 0 && f.bare === 0)) startAction(d, s, i);
 
   if (f.opening > 0) f.opening--;
+  if (f.bait > 0) f.bait--;
+  if (f.bare > 0) f.bare--;
+  if (f.bufMoveT > 0 && --f.bufMoveT === 0) f.bufMove = 0;
   if (f.bufCut > 0) f.bufCut--;
   if (f.bufParry > 0) f.bufParry--;
   if (f.bufGuardT > 0 && --f.bufGuardT === 0) f.bufGuard = null;
@@ -304,6 +326,19 @@ function advance(d: Duel, s: Side, i: Input): boolean {
 
 const parryActive = (f: Fighter): boolean =>
   f.act === 'parry' && f.t >= R.parryStart && f.t < R.parryStart + f.parryWindow;
+
+/** A parry against a feint meets only air. The person who made the feint sees it and gets a fast cut. */
+function drawOut(d: Duel): void {
+  for (const s of [0, 1] as const) {
+    const f = d.f[s];
+    const v = d.f[other(s)];
+    if (f.bait === 0 || v.act !== 'parry' || v.t > R.parryStart + v.parryWindow) continue;
+    f.bait = 0;
+    if (f.act !== 'cut') f.opening = R.counterTicks;
+    f.composure = Math.min(100, f.composure + R.cleanReward);
+    d.events.push({ k: 'drawn', who: s });
+  }
+}
 
 const matches = (def: Guard, cut: Guard): boolean => def === 'two' || def === cut;
 
@@ -389,6 +424,10 @@ export function step(d: Duel, a: Input, b: Input): void {
   d.tick++;
   d.t++;
   if (d.phase === 'ready') {
+    // A step pressed just before the start is not lost.
+    for (const [f, i] of [[d.f[0], a], [d.f[1], b]] as const) {
+      if (i.tap) { f.bufMove = i.tap; f.bufMoveT = R.buffer + 6; } else if (f.bufMoveT > 0 && --f.bufMoveT === 0) f.bufMove = 0;
+    }
     if (d.t >= R.readyTicks) {
       d.phase = 'fight';
       d.t = 0;
@@ -397,6 +436,7 @@ export function step(d: Duel, a: Input, b: Input): void {
   } else if (d.phase === 'fight') {
     const i0 = advance(d, 0, a);
     const i1 = advance(d, 1, b);
+    drawOut(d);
     if (i0 || i1) resolve(d, [i0, i1]);
     if (d.phase === 'fight' && !d.cfg.practice && d.t >= R.limitTicks) {
       const g = ground(d);
