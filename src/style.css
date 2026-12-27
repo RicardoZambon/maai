@@ -1,0 +1,88 @@
+:root {
+  --paper: #c98f4e; --ink: #21130c; --light: #f6e3c0; --accent: #23536b;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Palatino Linotype", Palatino, "Noto Serif", Georgia, serif;
+  font-size: clamp(16px, 0.55vw + 13px, 21px);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body { touch-action: none; user-select: none; -webkit-user-select: none; }
+[hidden] { display: none !important; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+h1, h2, p { margin: 0; font-weight: 600; }
+
+#ui { position: fixed; inset: 0; overflow: auto; touch-action: pan-y; padding: max(6vh, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-left)) 4vh; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+#ui:empty { display: none; }
+
+/* The menu is written on the same paper as the picture. */
+.sheet { width: min(26rem, 100%); }
+.sheet h1 { font-size: 4.6rem; line-height: 0.95; letter-spacing: -0.03em; }
+.sheet h2 { font-size: 1.9rem; line-height: 1.15; }
+.sheet .lead { font-size: 1.1rem; line-height: 1.5; font-weight: 500; margin: 0.9rem 0 1.9rem; max-width: 22rem; }
+
+.act { display: block; position: relative; font-size: 1.45rem; font-weight: 600; line-height: 1.2; padding: 0.5rem 0.2rem; }
+.act::after, .opp::after { content: ""; position: absolute; left: 0; bottom: 0.2rem; height: 0.34rem; width: 100%; background: var(--accent); border-radius: 60% 20% 70% 10%; transform: scaleX(0); transform-origin: left; transition: transform 0.18s ease-out; }
+.act:hover::after, .act:focus-visible::after, .act.first::after { transform: scaleX(1); }
+.act.small { font-size: 1.05rem; margin-top: 1rem; }
+
+.opp { display: block; position: relative; width: 100%; padding: 0.55rem 0.2rem 0.75rem; }
+.opp b { display: block; font-size: 1.35rem; line-height: 1.2; }
+.opp span { display: block; font-size: 0.95rem; line-height: 1.4; font-weight: 500; }
+.opp.sel::after { transform: scaleX(1); }
+.opp[aria-disabled=true] { opacity: 0.62; cursor: default; }
+.opp i { font-style: normal; font-size: 0.85rem; font-weight: 500; float: right; margin-top: 0.4rem; }
+
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.6rem 0.2rem; font-size: 1.1rem; font-weight: 600; width: 100%; }
+.row span { font-weight: 500; border-bottom: 3px solid var(--accent); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1.2rem; margin: 0.8rem 0 0; font-size: 1rem; font-weight: 500; }
+dt { font-weight: 700; } dd { margin: 0; }
+
+.card { background: color-mix(in srgb, var(--paper) 88%, var(--light)); padding: 1.6rem 1.9rem 1.4rem; width: min(27rem, 100%); clip-path: polygon(0.6% 1.5%, 40% 0, 99% 1%, 100% 52%, 99.2% 99%, 55% 100%, 0.8% 98.6%, 0 40%); }
+.card p { font-size: 1.05rem; line-height: 1.5; font-weight: 500; margin: 0.6rem 0 0.9rem; }
+.mid { min-height: 100%; display: grid; place-content: center; justify-items: center; }
+
+#say { position: fixed; left: 50%; top: 27%; transform: translateX(-50%); width: min(92vw, 40rem); text-align: center; font-size: 1.55rem; font-weight: 600; line-height: 1.3; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+#say.show { opacity: 1; }
+#say span { background: color-mix(in srgb, var(--paper) 86%, transparent); padding: 0.12em 0.5em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+#say small { display: block; font-size: 1.05rem; font-weight: 500; margin-top: 0.4rem; }
+
+#lesson { position: fixed; left: 50%; transform: translateX(-50%); top: 5.6rem; width: min(35rem, 92vw); background: color-mix(in srgb, var(--paper) 86%, var(--light)); padding: 0.9rem 1.3rem 0.8rem; clip-path: polygon(0.4% 2%, 45% 0, 99.4% 2%, 100% 98%, 60% 100%, 0 97%); }
+#lesson h2 { font-size: 1.3rem; }
+#lesson p { font-size: 1.05rem; line-height: 1.42; font-weight: 500; margin: 0.2rem 0 0.4rem; }
+#lesson footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; font-weight: 500; }
+#lesson footer button { text-decoration: underline; text-underline-offset: 0.2em; padding: 0.3rem 0; }
+.dots { display: flex; gap: 0.4rem; } .dots i { width: 0.8rem; height: 0.8rem; border: 2px solid var(--ink); border-radius: 50%; } .dots i.on { background: var(--accent); }
+
+#pause { position: fixed; top: max(0.7rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); font-size: 0.95rem; font-weight: 600; padding: 0.35rem 0.8rem; text-decoration: underline; text-underline-offset: 0.25em; z-index: 3; }
+
+#pad { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 max(0.8rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: end; pointer-events: none; z-index: 2; }
+#pad > div { display: grid; gap: 0.6rem; pointer-events: auto; }
+.pad-l { grid-template-columns: 4.3rem 4.3rem; }
+.pad-r { grid-template-columns: 5.2rem 5.2rem; }
+#pad button { height: 4.3rem; border-radius: 1.2rem 1.5rem 1.1rem 1.6rem; border: 2.5px solid var(--ink); background: color-mix(in srgb, var(--paper) 55%, transparent); display: grid; place-items: center; text-align: center; font-weight: 600; font-size: 1.05rem; touch-action: none; }
+#pad svg { width: 2.1rem; fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#pad .wide { grid-column: 1 / 3; height: 3rem; }
+#pad .main { background: var(--ink); color: var(--paper); }
+#pad .on { background: var(--accent); color: var(--light); }
+
+@media (max-width: 620px) {
+  .sheet h1 { font-size: 3.6rem; }
+  .sheet.home { padding-top: 0; }
+  #lesson { top: 7.4rem; padding: 0.7rem 1rem 0.6rem; }
+  #lesson p { font-size: 0.98rem; }
+  #say { font-size: 1.25rem; top: 25%; }
+}
+@media (max-height: 460px) {
+  :root { font-size: 14px; }
+  .sheet h1 { font-size: 3rem; } .sheet .lead { margin: 0.4rem 0 0.7rem; }
+  .act { font-size: 1.2rem; padding: 0.3rem 0.2rem; }
+  #ui { padding-top: 3vh; }
+  #lesson { top: auto; bottom: 0.6rem; width: min(24rem, 44vw); }
+  #pad button { height: 3.8rem; }
+  #pad .wide { height: 2.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

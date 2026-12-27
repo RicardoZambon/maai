@@ -1,1 +1,31 @@
-<!doctype html><title>x</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#c98f4e">
+<title>Maai</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23c98f4e'/%3E%3Cpath d='M4 24 28 8' stroke='%2321130c' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div id="say" role="status" aria-live="polite"></div>
+<div id="lesson" hidden></div>
+<button id="pause" hidden></button>
+<div id="pad" hidden>
+  <div class="pad-l">
+    <button data-a="up"><svg viewBox="0 0 40 40"><path d="M8 25 20 12 32 25"/></svg></button>
+    <button data-a="down"><svg viewBox="0 0 40 40"><path d="M8 15 20 28 32 15"/></svg></button>
+    <button data-a="back"><svg viewBox="0 0 40 40"><path d="M26 8 12 20 26 32"/></svg></button>
+    <button data-a="fwd"><svg viewBox="0 0 40 40"><path d="M14 8 28 20 14 32"/></svg></button>
+  </div>
+  <div class="pad-r">
+    <button data-a="two" class="wide"></button>
+    <button data-a="parry"></button>
+    <button data-a="cut" class="main"></button>
+  </div>
+</div>
+<main id="ui"></main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

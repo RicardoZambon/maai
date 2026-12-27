@@ -90,15 +90,13 @@ export function paintScene(id: SceneId, w: number, h: number, ground: number, dp
   paper(bc, w, h, t.paper, mix(t.ink, t.far, 0.4), id === 'ferryman' ? t.far : t.light, 5 + id.length);
 
   if (id === 'dojo') {
-    // An open hall: posts, a floor, and light from outside.
-    const g = fc.createLinearGradient(0, ground - u * 0.75, 0, ground);
-    g.addColorStop(0, css(t.light, 0.15)); g.addColorStop(1, css(t.light, 0.62));
-    fc.fillStyle = g; fc.fillRect(0, ground - u * 0.66, W, u * 0.6);
+    // An open hall: posts, a rail, and light from outside. The left side stays free for the menu.
+    const g = fc.createLinearGradient(0, 0, 0, ground);
+    g.addColorStop(0, css(t.light, 0)); g.addColorStop(1, css(t.light, 0.6));
+    fc.fillStyle = g; fc.fillRect(0, 0, W, ground - u * 0.06);
     wash(fc, ridge(rng, W, ground - u * 0.24, u * 0.16), ground - u * 0.02, t.far, 0.4);
     wash(fc, ridge(rng, W, ground - u * 0.12, u * 0.1), ground, t.far, 0.4);
-    const gap = Math.max(170, u * 0.62);
-    for (let x = gap * 0.35, i = 0; x < W; x += gap, i++) brush(fc, [[x, ground - u * 0.74], [x + 1, ground - u * 0.35], [x, ground - u * 0.02]], u * 0.036, t.ink, { alpha: 0.72, dry: 0.12, seed: i, taper: 0.02 });
-    brush(fc, [[-20, ground - u * 0.7], [W * 0.5, ground - u * 0.705], [W + 20, ground - u * 0.7]], u * 0.05, t.ink, { alpha: 0.78, dry: 0.15, seed: 4, taper: 0.02 });
+    [0.44, 0.665, 0.89].forEach((k, i) => brush(fc, [[W * k, -20], [W * k + 1, ground * 0.5], [W * k, ground - u * 0.02]], u * 0.036, t.ink, { alpha: 0.72, dry: 0.12, seed: i, taper: 0.02 }));
     brush(fc, [[-20, ground - u * 0.09], [W * 0.5, ground - u * 0.092], [W + 20, ground - u * 0.09]], u * 0.016, t.ink, { alpha: 0.6, dry: 0.3, seed: 8, taper: 0.02 });
   } else if (id === 'woodcutter') {
     wash(fc, ridge(rng, W, ground - u * 0.42, u * 0.3), ground - u * 0.1, t.far, 0.42);
